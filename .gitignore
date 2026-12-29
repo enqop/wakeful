@@ -1,0 +1,4 @@
+node_modules/
+.potoo/
+.DS_Store
+*.log

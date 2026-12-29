@@ -1,0 +1,15 @@
+{
+  "name": "potoo",
+  "version": "0.1.0",
+  "description": "Learn site reliability engineering on a production system you are allowed to break.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Enrique Jose Ortega",
+  "keywords": ["sre", "devops", "kubernetes", "observability", "incident-response", "simulator", "learning", "claude-code"],
+  "engines": { "node": ">=20" },
+  "bin": { "potoo": "bin/potoo.mjs" },
+  "scripts": {
+    "start": "node bin/serve.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}
