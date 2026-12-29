@@ -1,0 +1,6 @@
+# The part of Traefik's configuration that is read once, when it starts.
+entryPoints:
+  web: { address: ":80" }
+providers:
+  file: { filename: /etc/traefik/routes.yml, watch: true }
+accessLog: {}

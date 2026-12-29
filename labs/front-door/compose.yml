@@ -1,0 +1,23 @@
+# Four small "pods" behind real NGINX and real Traefik.
+#   docker compose up -d        then   node run.mjs
+name: potoo-front-door
+x-pod: &pod
+  image: node:22-alpine
+  command: ["node", "/pod.mjs"]
+  volumes: ["./pod.mjs:/pod.mjs:ro"]
+  init: false
+services:
+  pod-1: { <<: *pod, environment: { NAME: pod-1 }, ports: ["127.0.0.1:9101:8081"] }
+  pod-2: { <<: *pod, environment: { NAME: pod-2 }, ports: ["127.0.0.1:9102:8081"] }
+  pod-3: { <<: *pod, environment: { NAME: pod-3 }, ports: ["127.0.0.1:9103:8081"] }
+  pod-4: { <<: *pod, environment: { NAME: pod-4 }, ports: ["127.0.0.1:9104:8081"] }
+  nginx:
+    image: nginx:1.30-alpine
+    volumes: ["./nginx.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["127.0.0.1:9180:80"]
+    depends_on: [pod-1, pod-2, pod-3, pod-4]
+  traefik:
+    image: traefik:v3.8
+    volumes: ["./traefik.yml:/etc/traefik/traefik.yml:ro", "./routes.yml:/etc/traefik/routes.yml:ro"]
+    ports: ["127.0.0.1:9280:80"]
+    depends_on: [pod-1, pod-2, pod-3, pod-4]

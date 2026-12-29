@@ -183,7 +183,7 @@ export const INCIDENTS = [
     page: 'Not a page. A message from support: "40 people say they paid and never got an email."',
     brief: 'No alert, no errors, every graph green. Support is polite about it, for now.',
     scn: { setup: [cfg({}, { queue_max_receive_count: 0 })], events: [at(15, { do: 'poison', n: 3 })] },
-    calm: true, pageAt: 420,
+    calm: true, pageAt: 420, metric: ['queue.age', 'age of the oldest unsent email', 'dur'],
     fix: [[60, 'aws sqs delete-message']],
     also: [{ say: 'Set a limit on attempts, through Terraform', cmds: [[60, 'edit infra/main.tfvars queue_max_receive_count=5'], [62, 'git commit -m "queue: dead-letter after 5 tries"'], [64, 'terraform apply']] }],
     wrong: [{ say: 'Add workers', cmds: [[60, 'edit apps/worker/values.yaml replicas=6'], [62, 'git commit -m "more workers"'], [64, 'git push']] }, { say: 'Restart the workers', cmds: [[60, 'kubectl rollout restart deploy/worker']] }],

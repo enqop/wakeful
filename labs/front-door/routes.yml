@@ -1,0 +1,15 @@
+# The part it watches. Save this file and Traefik changes its mind at once.
+http:
+  routers:
+    all:   { rule: "PathPrefix(`/`)",       service: pods,  priority: 1 }
+    least: { rule: "PathPrefix(`/least/`)", service: p2c,   middlewares: [strip], priority: 10 }
+    again: { rule: "PathPrefix(`/again/`)", service: pods2, middlewares: [strip, again], priority: 10 }
+    check: { rule: "PathPrefix(`/check/`)", service: check, middlewares: [strip], priority: 10 }
+  middlewares:
+    strip: { stripPrefix: { prefixes: [/least, /again, /check] } }
+    again: { retry: { attempts: 3 } }
+  services:
+    pods: { loadBalancer: { servers: &pods [ { url: "http://pod-1:8080" }, { url: "http://pod-2:8080" }, { url: "http://pod-3:8080" }, { url: "http://pod-4:8080" } ] } }
+    pods2: { loadBalancer: { servers: *pods } }
+    p2c:  { loadBalancer: { strategy: p2c, servers: *pods } }
+    check: { loadBalancer: { servers: *pods, healthCheck: { path: /ready, interval: 2s, timeout: 1s } } }
