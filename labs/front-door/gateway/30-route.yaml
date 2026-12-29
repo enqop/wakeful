@@ -1,0 +1,11 @@
+# Written by the catalog team. No proxy is named anywhere in it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: catalog, namespace: tickets }
+spec:
+  parentRefs: [{ name: front, namespace: infra }]
+  rules:
+    - matches: [{ path: { type: PathPrefix, value: /events } }]
+      backendRefs:
+        - { name: catalog,      port: 80, weight: 90 }
+        - { name: catalog-next, port: 80, weight: 10 }

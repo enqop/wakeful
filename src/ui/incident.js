@@ -27,7 +27,7 @@ export function incidentPage(id) {
   function briefing() {
     const big = potoo(116, 'calm'); setTimeout(() => attr(big, 'data-mood', inc.calm ? 'watch' : 'page'), 700);
     fill(page, h('section.desk.wrap.band.brief', h('div.phone', h('div.lcd', h('div', clock(paged)), h('b', inc.calm ? 'Message' : 'Page'), h('p', inc.page)), h('div.pbtn', h('i'), h('i'), h('i'))),
-      h('div', big, h('h1', inc.title), h('p.ask', inc.brief), h('p', 'You are on call. The system on the board is live and the clock is running. Look around, write down what you think it is, then act. When visitors have been fine for 45 seconds, it is over.'),
+      h('div', big, h('h1', inc.title), h('p.ask', inc.brief), h('p', `You are on call. The system on the board is live and the clock is running. Look around, write down what you think it is, then act. ${inc.over ? 'It is over when the thing they complain about has stopped happening.' : 'When visitors have been fine for 45 seconds, it is over.'}`),
         h('div.row', h('button.btn', { type: 'button', onclick: room }, 'Take the page'), h('a.btn.line', { href: '#incidents' }, 'Not now')), h('p.small', `Level ${inc.level}. About ${inc.minutes} minutes. Nothing here can break anything real.`))));
   }
 
@@ -35,7 +35,7 @@ export function incidentPage(id) {
     const f0 = live.f; const board = new Board({ onpick: (k) => insp.open(k, live.w) }); const alarms = annunciator(); const bird = potoo(40, moodOf(f0)); kill.push(() => board.destroy());
     const insp = inspector({ run: (c) => { show('term'); term.run(c); } });
     const t = h('b.clk'); const since = h('span'); const now = h('b.now'); const pace = seg('Speed of time', [[0, 'Pause'], [1, '1x'], [4, '4x']], 1, (v) => live.pace(v));
-    const over = h('div.over', { hidden: true }, h('p', h('strong', 'Visitors have been fine for 45 seconds.'), ' Is it really over?'), h('div.row', h('button.btn.small', { type: 'button', onclick: () => debrief(true) }, 'Close the incident'), h('button.btn.line.small', { type: 'button', onclick: () => { state.over = true; over.hidden = true; } }, 'Keep watching')));
+    const over = h('div.over', { hidden: true }, h('p', h('strong', inc.over || 'Visitors have been fine for 45 seconds.'), ' Is it really over?'), h('div.row', h('button.btn.small', { type: 'button', onclick: () => debrief(true) }, 'Close the incident'), h('button.btn.line.small', { type: 'button', onclick: () => { state.over = true; over.hidden = true; } }, 'Keep watching')));
     const span = 480; const paper = (w, small = true) => new Chart({ secs: span, unit: w[2], max: w[3], label: w[1], series: [], small, until: span }); const c1 = paper(inc.metric ? [inc.metric[0], inc.metric[1], inc.metric[2]] : WATCH[0]); const c2 = paper(WATCH[1]); let w3 = WATCH[8]; let c3 = paper(w3); kill.push(() => { c1.destroy(); c2.destroy(); c3.destroy(); });
     const pick = h('select', { id: 'watch3', 'aria-label': 'Third chart', onchange: (e) => { w3 = WATCH[+e.target.value]; const n = paper(w3); c3.root.replaceWith(n.root); c3.destroy(); c3 = n; draw(); } }, WATCH.map((x, i) => h('option', { value: String(i), selected: i === 8 }, x[1])));
     const draw = () => { const a = Math.max(-60, live.w.t - span + 20); const cut = (k) => slice(live.w, k, a, live.w.t); for (const [c, k] of [[c1, inc.metric?.[0] || 'good'], [c2, 'user.p99'], [c3, w3[0]]]) { const d = cut(k); c.until = d.length; c.series = [{ data: d, ink: 'k1' }]; c.render(); } };

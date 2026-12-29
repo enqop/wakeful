@@ -62,7 +62,10 @@ export function errorLine(w, app, why, i = 0) {
   return T[why] || why;
 }
 
-export function logs(w, app, n = 14, filter = null) {
+const SICK = (ev) => `POST /session 500 0.9ms  session: cannot verify cookie: signing key "2026-12" is not loaded (event=${ev})`;
+export function logs(w, app, n = 14, filter = null, pod = null) {
+  const sick = app === 'web' ? w.pods.filter((p) => p.app === 'web' && p.ill === 'fail') : [];
+  if (pod && (pod.ill === 'hang' || pod.ill === 'down')) return [`(no new lines since ${clock(w.t - 20)})`];
   const f = w.flow[app];
   const out = [];
   const fails = w.series[`${app}.fail`] || [];
@@ -73,6 +76,7 @@ export function logs(w, app, n = 14, filter = null) {
     const share = fails[t - w.series.t0] ?? 0;
     const roll = noise(w.seed, `log${app}`, t * 7 + i);
     const at = `${clock(t)}.${String(Math.floor(noise(w.seed, 'ms', t * 13 + i) * 1000)).padStart(3, '0')}Z`;
+    if (sick.length && (pod ? pod.ill === 'fail' : roll < 0.3)) { out.push(`${at} ERROR ${pod ? '' : `[${sick[0].name}] `}${SICK(1000 + Math.floor(roll * 8999)).replace('POST /session', 'GET /')}`); continue; }
     // Show failures at least now and then once they are more than a rounding error.
     if (why.length && share > 0.0005 && roll < Math.max(share, 0.22)) {
       let pick = noise(w.seed, 'why', t + i) * why.reduce((s, x) => s + x[1], 0); let r = why[0][0];

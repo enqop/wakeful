@@ -24,6 +24,10 @@ export const RELEASES = {
   web: {
     '7.1.0': { cpuMs: 6 },
     '7.1.3': { cpuMs: 6, err: 0.01, note: 'Lazy-load the seat map.' },
+    '7.1.4': { cpuMs: 6, note: 'Copy changes on the event page.' },
+    '7.1.5': { cpuMs: 6, note: 'Smaller images.' },
+    '7.1.6': { cpuMs: 6, note: 'New footer.' },
+    '7.1.7': { cpuMs: 6, note: 'Fix a typo in the footer.' },
     '7.2.0': { cpuMs: 6, err: 0.3, note: 'New checkout button. Throws on events without a venue map.' },
   },
   catalog: {
@@ -55,6 +59,8 @@ const app = (o) => ({
   startup: 12, // seconds from container start to able to serve
   hpaMin: 0, hpaMax: 0, hpaTarget: 70, // hpaMax 0 means no autoscaler
   canary: false, spread: true, logLevel: 'info',
+  preStop: 0, // seconds a pod keeps answering after it was told to stop
+  grpc: false, // web only: keep one connection to catalog and send everything down it
   pinReplicas: false, // the chart writes `replicas` even when an autoscaler owns it
   ...o,
 });
@@ -80,7 +86,7 @@ export const defaultInfra = () => ({
 /** Changing one of these replaces pods. Changing the others does not. */
 export const TEMPLATE_KEYS = [
   'image', 'cpuRequest', 'cpuLimit', 'memRequest', 'memLimit', 'workers', 'queueMax', 'pool', 'timeout', 'retries',
-  'backoff', 'retryBudget', 'breaker', 'readiness', 'liveness', 'startup', 'logLevel', 'spread',
+  'backoff', 'retryBudget', 'breaker', 'readiness', 'liveness', 'startup', 'logLevel', 'spread', 'preStop', 'grpc',
 ];
 
 const flow = () => ({
@@ -91,16 +97,17 @@ const flow = () => ({
 export function createWorld({ seed = 7, warm = 90 } = {}) {
   const w = {
     seed, t: -warm, warm, uid: 0,
-    users: { rps: 300, checkoutShare: 0.1, retries: 0, timeout: 8000, surges: [] },
+    users: { rps: 300, checkoutShare: 0.1, retries: 0, timeout: 8000, surges: [], paths: null },
     edge: { shed: 0, assets: 450 },
     dns: { ttl: 60, movedAt: null, stale: 0 },
     cert: { expiresAt: 61 * 86400, renewing: null, solverOk: true },
     flags: { coalesce: false, payLater: false },
-    git: { head: null, commits: [], work: { apps: defaultValues(), infra: defaultInfra() }, staged: [], unpushed: 0 },
+    git: { head: null, commits: [], work: { apps: defaultValues(), infra: defaultInfra(), door: null }, staged: [], unpushed: 0 },
     live: defaultValues(),
     argo: {}, rollout: {}, pods: [], nodes: [],
     aws: { ...defaultInfra() }, tfOps: [], trail: [], lostAz: null,
     db: { maxConn: 200, slow: 1, pooler: false, lock: null, diskPct: 41, downUntil: -1e9, conns: 0, active: 0, heavy: null },
+    gw: null, services: {}, // the gateway in the cluster, if there is one, and the Services besides our own
     redis: { warm: 1, max: 0.92, up: true, hit: 0.92 },
     pay: { p50: 180, p99: 420, err: 0.001, limit: 0, slow: 1, down: false, over: 0 },
     queue: { depth: 0, age: 0, poison: [], dlq: 0, sent: 0 },
@@ -132,7 +139,7 @@ export function sha(w, name) {
 export function commit(w, author, msg, t = w.t, files = w.git.staged) {
   const c = {
     n: w.git.commits.length, sha: sha(w, `${msg}/${w.git.commits.length}`), author, msg, t, files,
-    apps: structuredClone(w.git.work.apps), infra: { ...w.git.work.infra },
+    apps: structuredClone(w.git.work.apps), infra: { ...w.git.work.infra }, door: w.git.work.door && { ...w.git.work.door },
   };
   w.git.commits.push(c);
   w.git.staged = [];

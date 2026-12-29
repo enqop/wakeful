@@ -13,6 +13,8 @@ const at = (t, a) => ({ at: t, ...a });
 const pc = (x) => `${Math.round(x * 100)}%`;
 const ms = (x) => (x >= 1000 ? `${(x / 1000).toFixed(1)} s` : `${Math.round(x)} ms`);
 const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+const door = (engine, d = {}, apps = {}) => ({ do: 'config', door: { engine, ...d }, apps });
+const PROXY = { nginx: 'NGINX', traefik: 'Traefik' };
 const noBuying = { do: 'users', checkoutShare: 0 };
 const bigDb = { db_instance_class: 'db.r7g.2xlarge' };
 
@@ -20,11 +22,12 @@ export const CHAPTERS = [
   { n: 1, id: 'request', title: 'One request', line: 'DNS, TCP and the network, by following a single visitor.', tools: 'dig, curl, nc, Route 53, security groups' },
   { n: 2, id: 'machine', title: 'One machine', line: 'What Linux does when a container asks for more than it was given.', tools: 'cgroups, Docker, top, df, dmesg' },
   { n: 3, id: 'queue', title: 'The queue', line: 'The one idea under most outages: work arrives faster than it leaves.', tools: 'Little’s law, saturation, connection pools' },
-  { n: 4, id: 'cluster', title: 'The cluster', line: 'What Kubernetes notices, how long it takes, and what it gets wrong.', tools: 'kubectl, probes, HPA, node failure' },
-  { n: 5, id: 'change', title: 'The change', line: 'Most outages begin with someone improving something.', tools: 'Git, Argo CD, Helm, Terraform, canaries' },
-  { n: 6, id: 'seeing', title: 'Seeing', line: 'Which numbers tell you the truth, and which ones calm you down.', tools: 'Prometheus, percentiles, SLOs, burn rate' },
-  { n: 7, id: 'spiral', title: 'The spiral', line: 'Failures that feed themselves and outlive their cause.', tools: 'retries, budgets, caches, circuit breakers' },
-  { n: 8, id: 'oncall', title: 'On call', line: 'Deciding well while it is still broken.', tools: 'capacity, error budgets, incident response' },
+  { n: 4, id: 'door', title: 'The front door', line: 'Something stands between your visitors and your pods, and it makes decisions.', tools: 'NGINX, Traefik, Gateway API, HTTPRoute, load balancing' },
+  { n: 5, id: 'cluster', title: 'The cluster', line: 'What Kubernetes notices, how long it takes, and what it gets wrong.', tools: 'kubectl, probes, HPA, node failure' },
+  { n: 6, id: 'change', title: 'The change', line: 'Most outages begin with someone improving something.', tools: 'Git, Argo CD, Helm, Terraform, canaries' },
+  { n: 7, id: 'seeing', title: 'Seeing', line: 'Which numbers tell you the truth, and which ones calm you down.', tools: 'Prometheus, percentiles, SLOs, burn rate' },
+  { n: 8, id: 'spiral', title: 'The spiral', line: 'Failures that feed themselves and outlive their cause.', tools: 'retries, budgets, caches, circuit breakers' },
+  { n: 9, id: 'oncall', title: 'On call', line: 'Deciding well while it is still broken.', tools: 'capacity, error budgets, incident response' },
 ];
 
 export const EXPERIMENTS = [
@@ -178,9 +181,114 @@ export const EXPERIMENTS = [
     expect: (r) => avg(r.span('good', 120, 240)) + 0.04 < avg(r.vs[0].span('good', 120, 240)) && avg(r.vs[0].span('good', 120, 240)) < avg(r.vs[1].span('good', 120, 240)),
   },
 
-  // ---- 4. The cluster ----------------------------------------------------------
+  // ---- 4. The front door --------------------------------------------------------
   {
-    id: 'dead-node', ch: 4, title: 'Who notices a dead machine?', secs: 180, focus: ['nodes', 'web'],
+    id: 'one-connection', ch: 4, title: 'Twice the pods, the same hot one', secs: 200, focus: ['web', 'catalog'],
+    ask: 'Web talks to catalog over gRPC, and one catalog pod is flat out. At 1:00 you go from 6 catalog pods to 10. Draw how busy the **busiest** catalog pod is.',
+    scene: 'On average the catalog pods are 70% busy, so there is room. It just is not where the work is.',
+    predict: { type: 'draw', key: 'catalog.hot', unit: '%', max: 1.1, known: 60, label: 'CPU of the busiest catalog pod' },
+    scn: (k) => ({ setup: [cfg({ web: { grpc: k.by === 'connection' }, catalog: { image: '4.5.0' } }), { ...noBuying, rps: 180 }, { do: 'argo', app: 'catalog', op: 'off' }], events: [at(60, { do: 'set', app: 'catalog', patch: { replicas: 10 } })] }),
+    knobs: { by: { label: 'Who picks the pod', of: ['connection', 'request'], say: (v) => (v === 'connection' ? 'the Service, once per connection' : 'a proxy, for every request') } },
+    versus: [{ label: 'picked for every request', k: { by: 'request' } }],
+    chart: { keys: [['catalog.hot', 'picked once per connection']], unit: '%', max: 1.1, label: 'CPU of the busiest catalog pod' },
+    tell: (r) => `The busiest pod was at ${pc(r.at('catalog.hot', 50))} before and ${pc(r.at('catalog.hot', 190))} after. The average fell to ${pc(r.at('catalog.util', 190))}, because the new pods got nothing at all. The slowest 1% of pages took ${ms(r.at('user.p99', 190))}. With a choice for every request: ${pc(r.vs[0].at('catalog.hot', 190))} busy and ${ms(r.vs[0].at('user.p99', 190))}.`,
+    why: ['A Kubernetes Service works at **layer 4**. It sees connections, not requests, and it chooses once: when the connection opens. HTTP/1.1 clients open many, so it evens out. gRPC opens one, keeps it for hours and sends everything down it. Six web pods made six choices, some of them the same one, and new pods were not there to be chosen.', 'A **layer 7** proxy reads the requests inside the connection and chooses again for each. That is the first job of NGINX, Traefik and every service mesh. Without one: let the client balance, or close connections every few minutes on purpose.'],
+    real: [['kubectl top pods -l app=catalog', 'One hot pod among bored ones is the signature.'], ['edit apps/web/values.yaml env.CATALOG_GRPC=false', 'In the simulator, plain HTTP. In real life, a proxy or client-side balancing.']],
+    quiz: { q: 'You restart all the web pods and the load is suddenly even. Is it fixed?', options: ['Yes, the connections were stale', 'For now. They reconnected and got luckier this time', 'No, restarting web cannot change catalog'], answer: 1, why: 'Restarting rolls the dice again. The next scale-up, or the next restart, rolls them once more.' },
+    expect: (r) => r.at('catalog.hot', 190) > 0.95 && r.at('catalog.util', 190) < 0.55 && r.vs[0].at('catalog.hot', 190) < 0.6 && r.at('user.p99', 190) > 4 * r.vs[0].at('user.p99', 190),
+  },
+  {
+    id: 'fifty-two-or-four', ch: 4, title: 'Two numbers for one crash', secs: 110, focus: ['gw', 'web'],
+    ask: 'From here on, a proxy inside the cluster stands in front of the web pods. At 0:30 all six web processes crash at the same moment. Which error do visitors get?',
+    scene: 'The proxy itself is healthy. It has three ways to say that something behind it is not: 502, 503 and 504.',
+    predict: { type: 'choice', options: ['502, until the pods are back', '503, until the pods are back', '504, until the pods are back', 'First 502, then 503'], answer: 3 },
+    scn: (k) => ({ setup: [door(k.engine, { timeout: 2 })], events: [at(30, { do: 'ill', kind: k.how, all: true })] }),
+    knobs: { how: { label: 'The web pods', of: ['down', 'hang'], say: (v) => (v === 'down' ? 'crash' : 'accept, and never answer') }, engine: { label: 'The proxy', of: ['nginx', 'traefik'], say: (v) => PROXY[v] } },
+    chart: { keys: [['gw.502', '502'], ['gw.503', '503'], ['gw.504', '504']], unit: '%', max: 1, label: 'what visitors are told' },
+    tell: (r) => { const n = (k) => r.span(k, 25, 110).filter((v) => v > 0.5).length; return `For ${n('gw.502')} seconds everyone got a 502. Then, with nothing repaired, it turned into a 503 for ${n('gw.503')} seconds. The crash was the same all along. What changed is what the proxy knew about it.`; },
+    why: ['**502**: I had an address, I tried it, and what came back was not an answer. **503**: I have no address to try. **504**: I tried, they took it, and I got tired of waiting.', 'So the number is a statement about the **path**, not about your code. It turned from 502 to 503 when readiness probes had failed three times and Kubernetes took the pods off the list. Set the first knob to "never answer" and the same story starts with 504.'],
+    real: [['kubectl logs deploy/gateway --tail=8', 'NGINX prints which pods it tried and what each one said.'], ['kubectl get endpointslices', 'The proxy’s address book. Empty means 503.']],
+    quiz: { q: 'Your site answers 503, at once, for every page. Where do you look first?', options: ['The application’s stack traces', 'Why no pod is ready', 'The timeouts'], answer: 1, why: 'Instant and everywhere means that nobody was asked. A Service whose label selector matches no pods looks exactly like this.' },
+    expect: (r) => r.at('gw.502', 40) > 0.95 && r.at('gw.503', 40) < 0.01 && r.at('gw.503', 60) > 0.95 && r.at('good', 95) > 0.98,
+  },
+  {
+    id: 'quiet-rescue', ch: 4, title: 'The error nobody saw', secs: 90, focus: ['gw', 'web'],
+    ask: 'One web pod out of six crashes at 0:30. Kubernetes needs about 25 seconds to notice. The proxy is NGINX, with nothing configured except where the pods are. How many visitors get an error in those 25 seconds?',
+    scene: 'NGINX deals pods out in turn, so every sixth request goes to the dead one. That pod’s machine is fine and refuses the connection at once.',
+    predict: { type: 'choice', options: ['One in six', 'About one in fifty', 'Next to none', 'One in six, but only at first'], answer: 2 },
+    scn: (k) => ({ setup: [door(k.engine, k.tries === 'default' ? {} : { tries: k.tries })], events: [at(30, { do: 'ill', kind: 'down', i: 1 })] }),
+    knobs: { engine: { label: 'The proxy', of: ['nginx', 'traefik'], say: (v) => PROXY[v] }, tries: { label: 'Try another pod', of: ['default', 0, 2], say: (v) => (v === 'default' ? 'as it comes' : v ? `${v} times` : 'never') } },
+    versus: [{ label: 'Traefik, as it comes', k: { engine: 'traefik' } }],
+    chart: { keys: [['bad', 'NGINX, as it comes']], unit: '%', max: 0.25, label: 'failed requests' },
+    tell: (r) => `With NGINX the worst second had ${(100 * Math.max(...r.span('bad', 30, 90))).toFixed(1)}% errors. With Traefik it was ${pc(Math.max(...r.vs[0].span('bad', 30, 90)))}, for ${r.vs[0].span('bad', 30, 90).filter((v) => v > 0.1).length} seconds. The same crash behind the same rules.`,
+    why: ['NGINX comes with an opinion: if a pod refuses, ask the next one, and leave the broken one alone for ten seconds. Traefik comes without it: you add a `retry` middleware or a health check when you want one. Neither is wrong. What hurts is not knowing which you have.', 'We measured this with the real programs before building it into the simulator: 0.0% with NGINX and 25% with Traefik, for one pod of four. With `retry` switched on, Traefik also has 0.0%. The lab is in `labs/front-door`.'],
+    real: [['kubectl logs deploy/gateway --tail=12', 'Look for a line with two addresses. That visitor was rescued.'], ['kubectl exec deploy/gateway -- nginx -T', 'The whole configuration. The rescue is `proxy_next_upstream`.']],
+    quiz: { q: 'A line in the NGINX log says `tried=10.0.1.5:8080, 10.0.2.9:8080 said=502, 200`. What did the visitor see?', options: ['An error page', 'The page, after one failed attempt', 'Two pages'], answer: 1, why: 'The commas are attempts. Your error rate looks perfect while a pod is broken, so count the attempts too, or you will find out when a second pod breaks.' },
+    expect: (r) => Math.max(...r.span('bad', 30, 90)) < 0.01 && Math.max(...r.vs[0].span('bad', 30, 90)) > 0.15 && r.vs[0].at('bad', 80) < 0.01,
+  },
+  {
+    id: 'sixty-seconds', ch: 4, title: 'Sixty seconds of politeness', secs: 130, focus: ['gw', 'web', 'nodes'],
+    ask: 'The same NGINX, still trying another pod when one fails. This time a whole machine loses power at 0:30, with a third of the web pods on it. What do the visitors sent there get?',
+    scene: 'A machine without power does not refuse. It does not say anything. And visitors close a page after about eight seconds.',
+    predict: { type: 'choice', options: ['The page. NGINX tries another pod, as before', 'A 502, at once', 'Nothing, until they give up'], answer: 2 },
+    scn: (k) => ({ setup: [door('nginx', { connect: k.connect }, { web: { retries: 2, timeout: 300 }, catalog: { retries: 2, timeout: 300 } })], events: [at(30, { do: 'killNode', i: 0 })] }),
+    knobs: { connect: { label: 'Give up on a silent pod after', of: [60, 2, 0.5], say: (v) => `${v} s` } },
+    versus: [{ label: 'after 0.5 s', k: { connect: 0.5 } }],
+    chart: { keys: [['bad', 'after 60 s, the default']], unit: '%', max: 0.6, label: 'failed requests' },
+    tell: (r) => `${pc(r.at('gw.none', 45))} of visitors waited and left, for ${r.span('gw.none', 30, 130).filter((v) => v > 0.1).length} seconds. The rescue was there the whole time. It would have started after a minute, for people who had been gone for fifty seconds. With half a second instead of sixty, ${pc(r.vs[0].at('bad', 45))} of requests failed.`,
+    why: ['A second attempt only begins when the first one ends, and silence never ends by itself. NGINX waits 60 seconds to connect and 60 seconds for an answer. Traefik waits 30 seconds to connect and, unless you say so, **forever** for an answer.', 'Set the time to connect low: inside one network a second is a very long time. Set the time to answer a little above your slowest honest request. And keep the sum of all attempts shorter than your visitor’s patience.'],
+    real: [['edit gateway/values.yaml timeouts.connectSeconds=1', '`proxy_connect_timeout` in NGINX, `dialTimeout` in Traefik.'], ['kubectl logs deploy/gateway --tail=12', '499 is NGINX for "the visitor hung up first".']],
+    quiz: { q: 'NGINX tries up to 3 pods and waits up to 5 seconds for each. The AWS load balancer in front gives up after 10. All pods hang. What do visitors get?', options: ['A 504 from NGINX after 15 seconds', 'A 504 from the load balancer after 10 seconds', 'The page, from the third pod'], answer: 1, why: 'The outermost clock wins, and NGINX goes on working for nobody. Timeouts should get shorter as you go inwards.' },
+    expect: (r) => r.at('gw.none', 45) > 0.25 && r.at('gw.none', 45) < 0.4 && r.vs[0].at('gw.none', 45) < 0.02 && r.vs[0].at('bad', 45) < 0.5 * r.at('bad', 45) && r.at('bad', 110) < 0.02,
+  },
+  {
+    id: 'fastest-is-broken', ch: 4, title: 'The broken pod is the fastest', secs: 120, focus: ['gw', 'web'],
+    ask: 'The proxy sends each request to the pod with the fewest requests in progress. At 0:30 one web pod of six goes wrong: it answers every request with an error, within a millisecond. What share of all visitors get that error?',
+    scene: 'The pod’s health check still says yes. It tests whether the process is alive, and it is.',
+    predict: { type: 'number', min: 1, max: 100, start: 17, unit: '% of visitors', truth: (r) => 100 * avg(r.span('gw.500', 40, 110)) },
+    scn: (k) => ({ setup: [door('nginx', { lb: k.lb })], events: [at(30, { do: 'ill', kind: k.how, i: 1, slowMs: 900 })] }),
+    knobs: { lb: { label: 'How a pod is picked', of: ['least', 'turn', 'two'], say: (v) => ({ least: 'fewest in progress', turn: 'in turn', two: 'the less busy of two' }[v]) }, how: { label: 'The sick pod', of: ['fail', 'slow'], say: (v) => (v === 'fail' ? 'fails at once' : 'takes 0.9 s') } },
+    versus: [{ label: 'in turn', k: { lb: 'turn' } }],
+    chart: { keys: [['bad', 'fewest in progress']], unit: '%', max: 1, label: 'failed requests' }, under: { keys: [['user.p50', 'median time']], unit: 'ms', label: 'median time of an answer' },
+    tell: (r) => `One pod of six, and ${pc(avg(r.span('gw.500', 40, 110)))} of all visitors. Dealt out in turn it would have been ${pc(avg(r.vs[0].span('gw.500', 40, 110)))}. Every dashboard about speed was delighted: the median went from ${ms(r.at('user.p50', 20))} to ${ms(r.at('user.p50', 80))}.`,
+    why: ['A pod that fails in a millisecond is never busy, so it always looks like the best choice. Each new visitor is sent there because it got rid of the last one so quickly.', 'Try the second knob before you blame the method: with one **slow** pod, "fewest in progress" is wonderful, and taking turns is the bad idea. So keep it, and pair it with something that notices errors. Let a 500 count as a failure (`http_500` in `proxy_next_upstream`), or make the health check ask for a real page. In our lab the real NGINX sent 78% of requests to a pod like this one, out of four.'],
+    real: [['kubectl logs deploy/gateway --tail=20', 'One address beside almost every 500.'], ['edit gateway/values.yaml retry.on5xx=true', 'A 500 now means "ask another pod".']],
+    quiz: { q: 'Error rate up, median latency **down**, and nobody deployed. What do you suspect?', options: ['A pod that fails fast and attracts traffic', 'A faster database', 'Fewer visitors'], answer: 0, why: 'Errors are often faster than answers. Always measure the latency of successful requests separately from the latency of failures.' },
+    expect: (r) => avg(r.span('gw.500', 40, 110)) > 0.5 && Math.abs(avg(r.vs[0].span('gw.500', 40, 110)) - 1 / 6) < 0.02 && r.at('user.p50', 80) < r.at('user.p50', 20),
+  },
+  {
+    id: 'ten-percent-nowhere', ch: 4, title: 'Ten per cent to a typo', secs: 100, focus: ['gw', 'web'],
+    ask: 'An HTTPRoute sends 90% of visitors to `web` and 10% to `web-next`. At 0:30 someone commits it with a typo: `web-nxt`, a Service that does not exist. The API server accepts it. What happens?',
+    scene: 'Weights in an HTTPRoute are shares of requests. They have nothing to do with how many pods each side has.',
+    predict: { type: 'choice', options: ['The gateway ignores it: everyone goes to web', 'One visitor in ten gets an error', 'The whole route is invalid: everyone gets an error', 'The gateway keeps the last version that worked'], answer: 1 },
+    scn: (k) => ({ setup: [door(k.engine), { do: 'service', name: 'web-next', ready: k.next === 'typo' ? true : k.next !== 'unready' }], events: [at(30, { do: 'merge', author: 'mira', msg: 'gateway: 10% to the new version', door: { weight: 10, next: k.next === 'typo' ? 'web-nxt' : 'web-next' } })] }),
+    knobs: { next: { label: 'The second Service', of: ['typo', 'unready', 'fine'], say: (v) => ({ typo: 'does not exist', unready: 'exists, no pod is ready', fine: 'is fine' }[v]) }, engine: { label: 'The proxy', of: ['traefik', 'nginx'], say: (v) => PROXY[v] } },
+    chart: { keys: [['gw.500', '500'], ['gw.503', '503']], unit: '%', max: 0.2, label: 'visitors who get an error' },
+    tell: (r) => `${pc(r.at('gw.500', 80))} of visitors got a 500, from the gateway itself. No pod logged anything, because no pod was asked. The route has a condition that says so: \`ResolvedRefs: False\`, \`BackendNotFound\`. Nobody was watching it.`,
+    why: ['This is written down in the Gateway API standard: a share that points nowhere **must** become that share of errors. If it quietly went to the healthy side, you would believe your canary was running fine with no canary at all.', 'It is also why the same mistake behaves the same with NGINX, Traefik or a cloud load balancer underneath: the standard says what a mistake does. With Ingress annotations each controller had its own answer. After every change to a route, read its conditions.'],
+    real: [['kubectl describe httproute www', 'Conditions, at the bottom. `Accepted` means understood. `ResolvedRefs` means everything it names exists.'], ['curl -I https://www.nightjar.example/', 'Try it a few times. One in ten is a poor way to find out.']],
+    quiz: { q: 'web has 9 pods, web-next has 1. The weights are 50 and 50. How much does the one web-next pod get?', options: ['A tenth of all requests', 'Half of all requests', 'The weights are refused'], answer: 1, why: 'Weights are shares of traffic, whatever stands behind them. That is what makes a 1% canary possible with two pods, and what crushes a single pod at 50%.' },
+    expect: (r) => Math.abs(r.at('gw.500', 80) - 0.1) < 0.005 && r.at('gw.500', 25) === 0 && r.at('good', 80) > 0.88,
+  },
+  {
+    id: 'clean-deploy', ch: 4, title: 'The price of a perfect deploy', secs: 170, focus: ['gw', 'web', 'git', 'argo'],
+    ask: 'At 0:30 a new version of web rolls out. The code is fine, the probes are right, and old pods stop only after new ones are ready. Traefik is the proxy, with its defaults. How many requests fail during the whole deploy?',
+    scene: 'About 300 visitors a second. Six pods are replaced, one after another.',
+    predict: { type: 'number', min: 1, max: 10000, start: 5, unit: 'failed requests', log: true, truth: (r) => Math.max(1, r.at('gw.count', 160)) },
+    scn: (k) => ({ setup: [door(k.engine, {}, { web: { preStop: k.pre } })], events: [at(30, { do: 'merge', author: 'ravi', msg: 'web 7.1.4: new footer', apps: { web: { image: '7.1.4' } } })] }),
+    knobs: { pre: { label: 'An old pod waits before stopping', of: [0, 5], say: (v) => (v ? `${v} s` : 'not at all') }, engine: { label: 'The proxy', of: ['traefik', 'nginx'], say: (v) => PROXY[v] } },
+    versus: [{ label: 'waits 5 s before stopping', k: { pre: 5 } }],
+    chart: { keys: [['bad', 'stops at once']], unit: '%', max: 0.25, label: 'failed requests' },
+    tell: (r) => `${Math.round(r.at('gw.count', 160))} requests failed, in small blips of about a second: one for each pod that left. With a pause of five seconds before stopping, ${Math.round(r.vs[0].at('gw.count', 160))}. The new version had nothing to do with it.`,
+    why: ['When a pod is removed, Kubernetes does two things **at the same time**: it tells the pod to stop, and it tells everyone else that the pod is going. The pod hears it at once. The proxy hears it a moment later, by watching the API. In our lab that took the real Traefik 0.7 seconds. In between it sends visitors to a process that has already left.', 'The fix is a line that looks like a joke: sleep for five seconds, then stop. Kubernetes has a `preStop` hook with a `sleep` action for exactly this. NGINX hides most of it by asking another pod. Try the second knob.'],
+    real: [['edit apps/web/values.yaml lifecycle.preStopSleepSeconds=5', 'The pod keeps answering while the news travels.'], ['kubectl logs deploy/gateway --tail=30', '502s with an address that no longer exists.']],
+    quiz: { q: 'Why not simply have Kubernetes tell the proxy first and stop the pod afterwards?', options: ['It would be too slow', 'It does not know who is watching, so it cannot wait for them', 'It does, if readiness probes are set'], answer: 1, why: 'Proxies, meshes, DNS and cloud load balancers all watch in their own time. Kubernetes announces and moves on, so the one who can wait is the pod.' },
+    expect: (r) => r.at('gw.count', 160) > 100 && r.vs[0].at('gw.count', 160) < 1 && r.at('good', 160) > 0.98,
+  },
+
+  // ---- 5. The cluster ----------------------------------------------------------
+  {
+    id: 'dead-node', ch: 5, title: 'Who notices a dead machine?', secs: 180, focus: ['nodes', 'web'],
     ask: 'At 0:30 one of the three machines loses power. Every service has pods on the other two. Draw the share of requests that fail.',
     scene: 'Kubernetes is known for healing itself. It will. The question is what happens until it finds out.',
     predict: { type: 'draw', key: 'bad', unit: '%', max: 0.8, known: 30, label: 'requests that fail' },
@@ -194,7 +302,7 @@ export const EXPERIMENTS = [
     expect: (r) => r.at('bad', 45) > 0.3 && r.at('bad', 45) < 0.55 && r.at('bad', 72) > 0.05 && r.at('bad', 72) < 0.25 && r.at('bad', 120) < 0.01,
   },
   {
-    id: 'killer-probe', ch: 4, title: 'The health check that caused the outage', secs: 300, focus: ['catalog', 'checkout', 'db'],
+    id: 'killer-probe', ch: 5, title: 'The health check that caused the outage', secs: 300, focus: ['catalog', 'checkout', 'db'],
     ask: 'Each pod’s liveness probe also checks the database, "so we know the pod really works". At 0:30 the database gets very slow for ninety seconds. Draw the share of good requests.',
     scene: 'Even with a slow database, 92% of event pages come from the cache and need no database at all.',
     predict: { type: 'draw', key: 'good', unit: '%', max: 1, known: 30, label: 'good requests' },
@@ -209,7 +317,7 @@ export const EXPERIMENTS = [
     expect: (r) => Math.min(...r.span('good', 30, 200)) < 0.05 && Math.min(...r.vs[0].span('good', 30, 200)) > 0.8 && r.at('restarts', 290) >= 10,
   },
   {
-    id: 'late-autoscaler', ch: 4, title: 'The autoscaler is always late', secs: 420, focus: ['web', 'catalog', 'nodes'],
+    id: 'late-autoscaler', ch: 5, title: 'The autoscaler is always late', secs: 420, focus: ['web', 'catalog', 'nodes'],
     ask: 'A famous band goes on sale at 0:30 and traffic triples within ten seconds. Pods scale on CPU, and machines are added when pods do not fit. Draw the share of requests that fail.',
     scene: 'Autoscaling is on and set up as most guides suggest: target 60% CPU, up to 20 pods per service, up to 8 machines.',
     predict: { type: 'draw', key: 'bad', unit: '%', max: 1, known: 30, label: 'requests that fail' },
@@ -224,9 +332,9 @@ export const EXPERIMENTS = [
     expect: (r) => Math.max(...r.span('bad', 40, 200)) > 0.5 && r.at('bad', 410) < 0.05 && Math.max(...r.vs[0].span('bad', 30, 420)) < 0.35,
   },
 
-  // ---- 5. The change ------------------------------------------------------------
+  // ---- 6. The change ------------------------------------------------------------
   {
-    id: 'undone', ch: 5, title: 'The fix that undid itself', secs: 60, focus: ['git', 'argo', 'web'],
+    id: 'undone', ch: 6, title: 'The fix that undid itself', secs: 60, focus: ['git', 'argo', 'web'],
     ask: 'Web is struggling, so at 0:15 you run `kubectl scale deploy/web --replicas=12`. Git says 6. Argo CD looks after the cluster, with self-heal on. Draw the number of web pods.',
     scene: 'Argo CD’s job is to make the cluster match git. It does not know that you are in a hurry.',
     predict: { type: 'draw', key: 'web.pods', unit: '', max: 14, known: 15, label: 'web pods' },
@@ -241,7 +349,7 @@ export const EXPERIMENTS = [
     expect: (r) => Math.max(...r.span('web.pods', 15, 25)) === 12 && r.at('web.pods', 50) === 6 && r.vs[0].at('web.pods', 58) === 12,
   },
   {
-    id: 'harmless-deploy', ch: 5, title: 'A deploy that changed nothing', secs: 120, focus: ['web', 'git', 'argo'],
+    id: 'harmless-deploy', ch: 6, title: 'A deploy that changed nothing', secs: 120, focus: ['web', 'git', 'argo'],
     ask: 'At 0:20 a tiny change ships to web: a different memory limit, the same code. Web has no readiness probe, and a pod needs 20 seconds to start. Draw the share of failed requests.',
     scene: 'Kubernetes replaces pods a few at a time, and only removes an old one once enough new ones are ready.',
     predict: { type: 'draw', key: 'bad', unit: '%', max: 1, known: 20, label: 'requests that fail' },
@@ -256,7 +364,7 @@ export const EXPERIMENTS = [
     expect: (r) => Math.max(...r.span('bad', 20, 120)) > 0.9 && Math.max(...r.vs[0].span('bad', 20, 120)) < 0.05,
   },
   {
-    id: 'one-in-ten', ch: 5, title: 'One pod in ten', secs: 640, focus: ['web', 'git', 'argo'],
+    id: 'one-in-ten', ch: 6, title: 'One pod in ten', secs: 640, focus: ['web', 'git', 'argo'],
     ask: 'A bad release makes 30% of requests fail. Team A ships it to everyone, gets paged, and has it rolled back ten minutes after the deploy. Team B ships it to one pod first and compares it with the others for a minute. How many times more damage does Team A do?',
     scene: 'Damage here means failed requests, which is the same as error budget spent.',
     predict: { type: 'number', unit: 'x', min: 1, max: 1000, log: true, start: 5, truth: (r) => r.at('spent', 630) / r.vs[0].at('spent', 630) },
@@ -272,7 +380,7 @@ export const EXPERIMENTS = [
   },
 
   {
-    id: 'two-owners', ch: 5, title: 'Two owners of one number', secs: 180, focus: ['web', 'argo', 'git'],
+    id: 'two-owners', ch: 6, title: 'Two owners of one number', secs: 180, focus: ['web', 'argo', 'git'],
     ask: 'Traffic grows to four times normal at 0:20. The autoscaler wants more web pods. But the Helm chart also writes `replicas: 6` into the Deployment, and Argo CD keeps the cluster equal to git. Draw the number of web pods.',
     scene: 'Autoscaling is on. The dashboard says so. Both robots are working exactly as designed.',
     predict: { type: 'draw', key: 'web.pods', unit: '', max: 16, known: 20, label: 'web pods' },
@@ -287,7 +395,7 @@ export const EXPERIMENTS = [
     expect: (r) => { const s = r.span('web.pods', 20, 180); let saw = 0; for (let i = 1; i < s.length; i++) if (s[i] < s[i - 1] - 2) saw++; return saw >= 4 && avg(r.span('bad', 120, 180)) > 0.12 && avg(r.vs[0].span('bad', 120, 180)) < 0.02; },
   },
   {
-    id: 'plan-surprise', ch: 5, title: 'The change nobody asked for', secs: 300, focus: ['git', 'nodes', 'web'],
+    id: 'plan-surprise', ch: 6, title: 'The change nobody asked for', secs: 300, focus: ['git', 'nodes', 'web'],
     ask: 'Last month, in a hurry, someone raised the number of machines from 3 to 5 in the AWS console. Today a colleague changes the TTL of a DNS record in Terraform and applies it at 1:00. What happens?',
     scene: 'The pull request is one line long. It says `dns_ttl = 30`. Two people approved it.',
     predict: { type: 'choice', options: ['The TTL changes, and nothing else', 'Terraform refuses, because someone changed things by hand', 'The TTL changes, and two machines disappear'], answer: 2 },
@@ -302,9 +410,9 @@ export const EXPERIMENTS = [
     expect: (r) => r.at('nodes', 50) === 5 && r.at('nodes', 150) === 3 && avg(r.span('bad', 200, 300)) > 0.2 && avg(r.vs[0].span('bad', 200, 300)) < 0.05 && r.w.aws.dns_ttl === 30,
   },
 
-  // ---- 6. Seeing ------------------------------------------------------------------
+  // ---- 7. Seeing ------------------------------------------------------------------
   {
-    id: 'median-asleep', ch: 6, title: 'The median did not notice', secs: 180, focus: ['db', 'catalog', 'redis'],
+    id: 'median-asleep', ch: 7, title: 'The median did not notice', secs: 180, focus: ['db', 'catalog', 'redis'],
     ask: 'At 1:00 every database read becomes twelve times slower. Your dashboard shows the median time of a catalog request. Draw it.',
     scene: 'Catalog answers most requests from Redis and asks the database for the rest. The hit rate is 92%.',
     predict: { type: 'draw', key: 'catalog.p50', unit: 'ms', max: 60, known: 60, label: 'median catalog request' },
@@ -319,7 +427,7 @@ export const EXPERIMENTS = [
     expect: (r) => Math.abs(r.at('catalog.p50', 150) - r.at('catalog.p50', 50)) < 1 && r.at('catalog.p99', 150) > 5 * r.at('catalog.p99', 50),
   },
   {
-    id: 'burn', ch: 6, title: 'How long is a month?', secs: 600, focus: ['web'],
+    id: 'burn', ch: 7, title: 'How long is a month?', secs: 600, focus: ['web'],
     ask: 'You promise that 99.9% of requests are good, measured over 30 days. A release makes 1% of requests fail, and nobody notices. After how many days is the whole month’s allowance gone?',
     scene: 'The allowance is called an error budget: 0.1% of the month’s requests may fail. That is 43 minutes of complete outage.',
     predict: { type: 'number', unit: 'days', min: 0.1, max: 30, log: true, start: 15, truth: (r) => 30 / ((r.at('spent', 590) - r.at('spent', 90)) / 500 / 0.001) },
@@ -333,7 +441,7 @@ export const EXPERIMENTS = [
     expect: (r) => { const b = (r.at('spent', 590) - r.at('spent', 90)) / 500 / 0.001; return b > 9 && b < 11.5; },
   },
   {
-    id: 'all-green', ch: 6, title: 'All green, and no one got their ticket', secs: 900, focus: ['queue', 'worker'],
+    id: 'all-green', ch: 7, title: 'All green, and no one got their ticket', secs: 900, focus: ['queue', 'worker'],
     ask: 'After a purchase, a background worker emails the ticket. At 0:30 three broken messages enter its queue, and each one crashes whichever worker picks it up. Which of your visitor-facing graphs shows it?',
     scene: 'The site measures good requests, response time and error rate for every page.',
     predict: { type: 'choice', options: ['Good requests', 'Response time', 'Error rate of checkout', 'None of them'], answer: 3 },
@@ -347,7 +455,7 @@ export const EXPERIMENTS = [
     expect: (r) => Math.min(...r.span('good', 30, 900)) > 0.99 && r.at('queue.age', 890) > 480,
   },
   {
-    id: 'which-alarm', ch: 6, title: 'Which alarm goes off?', secs: 240, focus: ['db', 'web', 'checkout'],
+    id: 'which-alarm', ch: 7, title: 'Which alarm goes off?', secs: 240, focus: ['db', 'web', 'checkout'],
     ask: 'A database migration takes a lock that every purchase and every uncached page has to wait for. You have four alarms. Which one goes off?',
     scene: 'All pods are running. All machines are up. Nobody deployed any code.',
     predict: { type: 'choice', options: ['Database CPU above 85%', 'Pod restarting', 'Memory almost full', 'Too many visitors get errors'], answer: 3 },
@@ -361,9 +469,9 @@ export const EXPERIMENTS = [
     expect: (r) => r.at('bad', 200) > 0.08 && r.at('db.util', 200) < 0.1 && r.at('db.util', 20) > 0.4 && r.w.alerts.ErrorBudgetBurn?.firing != null && !r.w.alerts.DatabaseCPUHigh && !r.w.alerts.KubePodCrashLooping,
   },
 
-  // ---- 7. The spiral ----------------------------------------------------------------
+  // ---- 8. The spiral ----------------------------------------------------------------
   {
-    id: 'three-tries', ch: 7, title: 'Three layers, three tries each', secs: 40, focus: ['web', 'catalog', 'db'],
+    id: 'three-tries', ch: 8, title: 'Three layers, three tries each', secs: 40, focus: ['web', 'catalog', 'db'],
     ask: 'The browser tries up to 3 times. So does web when it calls catalog. So does catalog when it calls the database. The database refuses everyone. How many queries does one visitor cause?',
     scene: 'Each team added retries on its own, and each was right to, looking only at its own service. The cache is empty.',
     predict: { type: 'number', unit: 'queries', min: 1, max: 100, log: true, start: 3, whole: true, truth: (r) => r.w.edges['catalog>db'].sent / r.w.edges['users>web'].first },
@@ -377,7 +485,7 @@ export const EXPERIMENTS = [
     expect: (r) => Math.abs(r.w.edges['catalog>db'].sent / r.w.edges['users>web'].first - 27) < 1,
   },
   {
-id: 'outlives', ch: 7, title: 'The outage that outlived its cause', secs: 300, focus: ['db', 'catalog', 'web'],
+id: 'outlives', ch: 8, title: 'The outage that outlived its cause', secs: 300, focus: ['db', 'catalog', 'web'],
     ask: 'At 0:20 the database gets twice as slow. Thirty seconds later, at 0:50, it is perfectly healthy again. Traffic never changes. Draw the share of purchases that succeed, to the end.',
     scene: 'An ordinary evening: the database is two thirds busy. Each service retries up to three times when a call fails.',
     predict: { type: 'draw', key: 'buy', unit: '%', max: 1, known: 50, label: 'purchases that succeed' },
@@ -393,7 +501,7 @@ id: 'outlives', ch: 7, title: 'The outage that outlived its cause', secs: 300, f
     expect: (r) => r.at('buy', 290) < 0.1 && r.at('db.asked', 280) > 1.5 * r.at('db.asked', 10) && r.vs[0].at('buy', 290) > 0.98,
   },
   {
-    id: 'cold-cache', ch: 7, title: 'An empty cache', secs: 300, focus: ['redis', 'db', 'catalog'],
+    id: 'cold-cache', ch: 8, title: 'An empty cache', secs: 300, focus: ['redis', 'db', 'catalog'],
     ask: 'At 0:30 someone empties the Redis cache to clear one wrong price. The cache refills itself from the database as visitors ask for pages. Draw the share of event pages that load.',
     scene: 'Normally the cache answers 92% of requests and the database is at 45%.',
     predict: { type: 'draw', key: 'browse', unit: '%', max: 1, known: 30, label: 'event pages that load' },
@@ -408,9 +516,9 @@ id: 'outlives', ch: 7, title: 'The outage that outlived its cause', secs: 300, f
     expect: (r) => r.at('browse', 290) < 0.2 && r.vs[0].at('browse', 290) > 0.98 && r.vs[0].at('redis.hit', 290) > 0.8,
   },
 
-  // ---- 8. On call -----------------------------------------------------------------------
+  // ---- 9. On call -----------------------------------------------------------------------
   {
-    id: 'spare-zone', ch: 8, title: 'What is a spare zone worth?', secs: 240, focus: ['nodes', 'web'],
+    id: 'spare-zone', ch: 9, title: 'What is a spare zone worth?', secs: 240, focus: ['nodes', 'web'],
     ask: 'Nightjar runs in three zones so that it can lose one. Each web pod is at a comfortable 60% CPU. At 0:30 a whole zone goes dark. A few minutes later, what are the remaining web pods running at?',
     scene: 'Traffic stays the same. The pods in the lost zone cannot be replaced yet.',
     predict: { type: 'number', unit: '%', min: 40, max: 130, start: 65, whole: true, truth: (r) => avg(r.span('web.util', 180, 240)) * 100 },
@@ -424,7 +532,7 @@ id: 'outlives', ch: 7, title: 'The outage that outlived its cause', secs: 300, f
     expect: (r) => { const u = avg(r.span('web.util', 180, 240)); return u > 0.85 && u < 0.97 && Math.abs(r.at('web.util', 20) - 0.6) < 0.05; },
   },
   {
-    id: 'first-move', ch: 8, title: 'The first move', secs: 420, focus: ['edge', 'db', 'catalog'],
+    id: 'first-move', ch: 9, title: 'The first move', secs: 420, focus: ['edge', 'db', 'catalog'],
     ask: 'It is the outage from "The outage that outlived its cause": the database was slow, is healthy again, and the site is stuck. You can do one thing at 2:00. Which ends it?',
     scene: 'You do not know the cause yet. Your manager would like to know the cause.',
     predict: { type: 'choice', options: ['Double the catalog pods', 'Restart catalog', 'Turn away half the visitors for 80 seconds', 'Wait: the database is healthy'], answer: 2 },
@@ -439,7 +547,7 @@ id: 'outlives', ch: 7, title: 'The outage that outlived its cause', secs: 300, f
     expect: (r) => r.at('buy', 400) > 0.98 && r.at('good', 160) < 0.6 && r.vs[0].at('buy', 400) < 0.1 && r.vs[1].at('buy', 400) < 0.1,
   },
   {
-    id: 'spend-it', ch: 8, title: 'Ship it on Friday?', secs: 240, focus: ['git', 'web'],
+    id: 'spend-it', ch: 9, title: 'Ship it on Friday?', secs: 240, focus: ['git', 'web'],
     ask: 'A week of the month is left and 60% of the error budget is unspent. A risky but valuable release is ready: a 1 in 4 chance that 30% of its requests fail. You have canary releases. What does the budget say?',
     scene: 'The budget left is about 26 minutes of full outage. The run below shows what happens if the release turns out to be the bad one.',
     predict: { type: 'choice', options: ['Wait until next month, 25% is a big risk', 'Ship it, through a canary', 'Ship it to everyone, you can always roll back'], answer: 1 },

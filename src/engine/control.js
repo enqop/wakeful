@@ -3,6 +3,7 @@
 
 import { clamp } from './math.js';
 import { APPS, DB_CLASSES, TEMPLATE_KEYS, note } from './world.js';
+import { newDoor, shown, DOOR_LABEL } from './door.js';
 import { newRevision, podsOf, crash, nodeOf } from './cluster.js';
 
 export const LABEL = {
@@ -11,7 +12,7 @@ export const LABEL = {
   pool: 'env.DB_POOL_SIZE', timeout: 'env.UPSTREAM_TIMEOUT_MS', retries: 'env.UPSTREAM_RETRIES', backoff: 'env.RETRY_BACKOFF',
   retryBudget: 'env.RETRY_BUDGET_PERCENT', breaker: 'env.CIRCUIT_BREAKER', readiness: 'probes.readiness', liveness: 'probes.liveness',
   startup: 'probes.startupSeconds', hpaMin: 'autoscaling.minReplicas', hpaMax: 'autoscaling.maxReplicas', hpaTarget: 'autoscaling.targetCPUPercent',
-  canary: 'rollout.canary', spread: 'topologySpread', logLevel: 'env.LOG_LEVEL', pinReplicas: 'chart.alwaysSetReplicas',
+  preStop: 'lifecycle.preStopSleepSeconds', grpc: 'env.CATALOG_GRPC', canary: 'rollout.canary', spread: 'topologySpread', logLevel: 'env.LOG_LEVEL', pinReplicas: 'chart.alwaysSetReplicas',
 };
 
 /** Fields where the cluster differs from the commit Argo CD is meant to be running. */
@@ -61,6 +62,18 @@ export function stepControl(w) {
           note(w, 'Normal', 'SelfHeal', `application/${a}`, `Live state did not match git. Restored ${d.map((x) => `${LABEL[x.key]} ${x.have} -> ${x.want}`).join(', ')}`);
         }
       }
+    }
+  }
+
+  // The gateway's own chart is synced the same way.
+  const door = w.git.commits[head].door; const now = w.gw?.spec || null; const same = JSON.stringify(door) === JSON.stringify(now);
+  if (same) w.doorAt = null;
+  else {
+    w.doorAt ??= w.t + 6;
+    if (w.t >= w.doorAt) {
+      const d = door && now ? Object.keys({ ...door, ...now }).filter((k) => door[k] !== now[k]).map((k) => `${DOOR_LABEL[k] || k} ${shown(now, k)} -> ${shown(door, k)}`) : ['installed'];
+      if (!door) w.gw = null; else if (!w.gw) w.gw = newDoor(door); else { w.gw.spec = { ...door }; w.gw.out = {}; }
+      w.doorAt = null; note(w, 'Normal', 'OperationCompleted', 'application/gateway', `Synced to ${w.git.commits[head].sha}: ${d.join(', ')}`);
     }
   }
 
@@ -177,4 +190,7 @@ export function record(w) {
   put('pending', w.pods.filter((p) => p.node === null).length); put('restarts', w.pods.reduce((s, p) => s + p.restarts, 0));
   put('db.asked', (w.edges['catalog>db']?.sent || 0) + (w.edges['checkout>db']?.sent || 0) + (w.edges['worker>db']?.sent || 0));
   put('spent', w.slo.spentHere); put('stale', w.dns.stale); put('dns.outside', w.coredns.outside || 0);
+  if (w.gw) for (const c of ['404', '500', '502', '503', '504', 'none']) put(`gw.${c}`, w.gw.codes?.[c] || 0);
+  if (w.gw) { put('gw.lost', Object.values(w.gw.codes || {}).reduce((x, y) => x + y, 0)); put('gw.worst', w.gw.worst || 0); put('gw.errors', (w.gw.lostRps || 0)); w.gw.count = (w.gw.count || 0) + (w.t >= 0 ? w.gw.lostRps || 0 : 0); put('gw.count', w.gw.count); }
+  put('catalog.hot', F.catalog.hot ?? F.catalog.util);
 }

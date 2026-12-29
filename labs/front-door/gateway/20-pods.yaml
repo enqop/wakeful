@@ -1,0 +1,28 @@
+# In a real cluster these addresses are kept up to date for you, by the kubelet
+# (is it ready?) and the EndpointSlice controller. Here you are both.
+apiVersion: v1
+kind: Service
+metadata: { name: catalog, namespace: tickets }
+spec: { ports: [{ port: 80, targetPort: 8080 }] }
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata: { name: catalog-1, namespace: tickets, labels: { kubernetes.io/service-name: catalog } }
+addressType: IPv4
+ports: [{ port: 8080, protocol: TCP }]
+endpoints:
+  - { addresses: ["172.29.80.11"], conditions: { ready: true } }
+  - { addresses: ["172.29.80.12"], conditions: { ready: true } }
+  - { addresses: ["172.29.80.13"], conditions: { ready: true } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: catalog-next, namespace: tickets }
+spec: { ports: [{ port: 80, targetPort: 8080 }] }
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata: { name: catalog-next-1, namespace: tickets, labels: { kubernetes.io/service-name: catalog-next } }
+addressType: IPv4
+ports: [{ port: 8080, protocol: TCP }]
+endpoints: [{ addresses: ["172.29.80.14"], conditions: { ready: true } }]

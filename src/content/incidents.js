@@ -6,19 +6,20 @@
 // commands do, and that the tempting wrong moves do not.
 
 const cfg = (apps = {}, infra = {}) => ({ do: 'config', apps, infra });
+const door = (engine, d = {}, apps = {}) => ({ do: 'config', door: { engine, ...d }, apps });
 const set = (path, val) => ({ do: 'patch', path, val });
 const at = (t, a) => ({ at: t, ...a });
 const bigDb = { db_instance_class: 'db.r7g.2xlarge' };
 
 /** Answers to choose from when you state what you think is going on. */
 export const PLACES = [
-  ['edge', 'The edge: DNS, CDN, certificate'], ['web', 'web'], ['catalog', 'catalog'], ['checkout', 'checkout'], ['worker', 'worker and its queue'],
+  ['edge', 'The edge: DNS, CDN, certificate'], ['gw', 'The gateway'], ['web', 'web'], ['catalog', 'catalog'], ['checkout', 'checkout'], ['worker', 'worker and its queue'],
   ['redis', 'Redis'], ['db', 'The database'], ['pay', 'The payment company'], ['nodes', 'The machines'], ['git', 'Git, Argo CD or Terraform'],
 ];
 export const CAUSES = [
   ['release', 'A new release'], ['config', 'A configuration change'], ['traffic', 'More traffic than usual'], ['limit', 'A fixed limit was reached'],
   ['expired', 'Something expired'], ['hardware', 'Hardware or a zone failed'], ['stuck', 'Something is blocking everything behind it'], ['loop', 'A failure that keeps itself going'],
-  ['probe', 'A health check doing harm'],
+  ['probe', 'A health check doing harm'], ['one', 'One bad copy among good ones'],
 ];
 
 export const INCIDENTS = [
@@ -55,6 +56,57 @@ export const INCIDENTS = [
     lesson: 'When the cause is gone and the outage is not, look for the loop.',
     more: ['Metastable Failures in the Wild, OSDI ’22', 'https://www.usenix.org/publications/loginonline/metastable-failures-wild'],
     next: ['outlives', 'three-tries'],
+  },
+  {
+    id: 'half-migrated', level: 2, title: 'The rules are the same', minutes: 10, where: ['gw', 'git'], cause: ['config'],
+    page: 'Error budget burning fast. Almost one visitor in five gets an error page.',
+    brief: 'ingress-nginx is retired, so this afternoon you moved to Gateway API. Everyone checked it: the same rules, line by line.',
+    scn: { setup: [door('nginx', { loose: true, 'route.site': 'Exact /', 'route.events': 'PathPrefix /events', 'route.orders': 'PathPrefix /orders', 'route.ticket': 'PathPrefix /ticket' }), { do: 'users', paths: [['/', 0.16], ['/events/1041', 0.58], ['/Events/1041', 0.1], ['/tickets/1041', 0.08], ['/orders', 0.08, 'POST']] }],
+      events: [at(20, { do: 'merge', author: 'mira', msg: 'gateway: from ingress-nginx to Gateway API, same rules', door: { engine: 'traefik', loose: null, 'route.site': 'Exact /', 'route.events': 'PathPrefix /events', 'route.orders': 'PathPrefix /orders', 'route.ticket': 'PathPrefix /ticket' } }), at(45, { do: 'merge', author: 'ravi', msg: 'web 7.1.4: new footer', apps: { web: { image: '7.1.4' } } })] },
+    fix: [[60, 'edit gateway/values.yaml route.events-old="PathPrefix /Events" route.tickets="PathPrefix /tickets"'], [62, 'git commit -m "gateway: the paths people really use"'], [64, 'git push']],
+    also: [{ say: 'Go back to ingress-nginx for tonight, and compare the paths tomorrow', cmds: [[60, 'git revert {sha:gateway: from}'], [62, 'git push']] }],
+    wrong: [{ say: 'Swap Traefik for NGINX. The same HTTPRoute, read by another engine, gives the same 404s', cmds: [[60, 'edit gateway/values.yaml gatewayClassName=nginx'], [62, 'git commit -m "gateway: nginx"'], [64, 'git push']] }, { say: 'Roll back web, which was also deployed', cmds: [[60, 'git revert {sha:web 7.1.4}'], [62, 'git push']] }],
+    hints: ['Which error is it, exactly? And which of your pods is saying it?', '`kubectl logs deploy/gateway`: look at the **paths** of the requests that fail, letter by letter.', '`git show` the migration (`git log` has its number). One line disappeared that is not a rule. What did it do to all the others?'],
+    what: 'The old Ingress had the annotation `use-regex`. It turned every path on that host into a pattern: capital letters did not matter, and `/ticket` also matched `/tickets/88`. Nobody had asked for that, and for years links on posters (`/Events/…`) and in emails (`/tickets/…`) had depended on it. Gateway API matches whole path segments and exact letters. The same rules, read strictly, answered 404.',
+    tell: 'The 404s came from the gateway, with no pod beside them in the log. Web had never seen those requests. And all of them had one of two shapes.',
+    prevent: ['Collect a week of real paths from the old access log and replay them against the new gateway before you switch.', 'Run both side by side and move visitors over with weighted DNS, a few per cent at a time.', 'Put 404s on a graph. Most alerts only count 5xx, and a 404 from the front door is an outage for the person holding that link.'],
+    lesson: 'A migration copies what you wrote. Your visitors depend on what it did.',
+    more: ['Before you migrate: five surprising ingress-nginx behaviours', 'https://kubernetes.io/blog/2026/02/27/ingress-nginx-before-you-migrate/'],
+    next: ['ten-percent-nowhere', 'undone'],
+  },
+  {
+    id: 'every-ship', level: 2, title: 'Every time we ship', minutes: 12, where: ['web', 'gw'], cause: ['release', 'config'],
+    page: 'Not a page. A message from Dana: "Every time we deploy, a few hundred people get an error. For ten seconds. The code is fine, I promise."',
+    brief: 'The team ships many times a day and is proud of it. Another deploy goes out about every two minutes. Nobody has found a bug in any of them.',
+    scn: { setup: [door('traefik')], events: Array.from({ length: 15 }, (_, i) => at(20 + i * 120, { do: 'merge', author: ['ravi', 'dana', 'mei', 'ravi'][i % 4], msg: `web 7.1.${4 + (i % 4)}: ${['new footer', 'softer colours', 'fix a typo', 'faster fonts'][i % 4]}`, apps: { web: { image: `7.1.${4 + (i % 4)}` } } })) },
+    calm: true, pageAt: 170,
+    fix: [[30, 'edit apps/web/values.yaml lifecycle.preStopSleepSeconds=5'], [32, 'git commit -m "web: keep answering for 5 s while the news travels"'], [34, 'git push']],
+    also: [{ say: 'Let the gateway ask another pod when one refuses', cmds: [[30, 'edit gateway/values.yaml retry.attempts=3'], [32, 'git commit -m "gateway: try another pod"'], [34, 'git push']] }],
+    wrong: [{ say: 'Run more web pods. More pods to replace means more blips', cmds: [[30, 'edit apps/web/values.yaml replicas=9'], [32, 'git commit -m "web: 9 pods"'], [34, 'git push']] }, { say: 'Roll back the last release', cmds: [[30, 'kubectl rollout undo deploy/web']] }],
+    healed: (w) => w.t > 420 && w.series['gw.502'].slice(-150).reduce((a, b) => a + b, 0) < 0.05 && w.series.bad.slice(-60).every((v) => v < 0.02),
+    over: 'A whole deploy went out, and nobody noticed.',
+    hints: ['The new pods are healthy before the old ones leave. So look at the ones that leave.', 'In `kubectl logs deploy/gateway | grep 502`, pick a line and note its address. Then look for that pod.', 'Two parties are told that a pod is going away. Which one hears it first?'],
+    what: 'Kubernetes tells an old pod to stop and tells the gateway to forget it at the same moment. The pod obeyed within milliseconds. The gateway found out about a second later. In between it sent visitors to an address where nobody was listening, once for every pod, at every deploy.',
+    tell: 'Each 502 in the gateway’s log had the address of a pod that `kubectl get pods` no longer knew. No web pod had logged an error, because no web pod had been there.',
+    prevent: ['A `preStop` sleep of a few seconds on everything that takes traffic, as part of the shared chart.', 'A gateway that asks another pod when a connection is refused. Nothing was sent yet, so it is always safe.', 'Count errors per deploy in the pipeline. "A few hundred, every time" had been invisible as a daily average.'],
+    lesson: 'Starting well is half a deploy. The other half is leaving politely.',
+    next: ['clean-deploy', 'harmless-deploy'],
+  },
+  {
+    id: 'five-are-fine', level: 3, title: 'Six pods, all healthy', minutes: 14, where: ['web', 'gw'], cause: ['one', 'config'],
+    page: 'Error budget burning at the maximum rate. More than half of all requests fail.',
+    brief: 'All web pods are Running and Ready. CPU is lower than yesterday. The site has never been this fast.',
+    scn: { setup: [door('nginx')], events: [at(10, { do: 'say', reason: 'Rotated', obj: 'secret/session-key', msg: 'Signing key replaced: 2026-11 -> 2026-12' }), at(12, { do: 'ill', kind: 'fail', i: 4 }), at(40, { do: 'merge', author: 'mira', msg: 'gateway: send visitors to the least busy pod', door: { lb: 'least' } }), at(55, { do: 'merge', author: 'dana', msg: 'catalog: 5 minute cache for venue maps', apps: { catalog: { memLimit: 520 } } })] },
+    warmTo: 70,
+    fix: [[60, 'kubectl delete pod {sick:web}']],
+    also: [{ say: 'Restart all of web. It works, and destroys the evidence', cmds: [[60, 'kubectl rollout restart deploy/web']] }, { say: 'Let a 500 mean "ask another pod", then remove the bad pod in peace', cmds: [[60, 'edit gateway/values.yaml retry.on5xx=true retry.nonIdempotent=true'], [62, 'git commit -m "gateway: a 500 counts as a failure"'], [64, 'git push']] }],
+    wrong: [{ say: 'Undo the gateway change. One in six is better than two in three, and still an outage', cmds: [[60, 'git revert {sha:gateway: send}'], [62, 'git push']] }, { say: 'Scale web up', cmds: [[60, 'edit apps/web/values.yaml replicas=12'], [62, 'git commit -m "more web"'], [64, 'git push']] }, { say: 'Restart checkout', cmds: [[60, 'kubectl rollout restart deploy/checkout']] }],
+    hints: ['Faster and more broken at the same time. What kind of work is very fast?', 'Six pods are "web" in every graph. Look at them one by one: `kubectl top pods -l app=web`, or the addresses in the gateway’s log.', 'Why would one pod receive far more than a sixth of the visitors? `git log` knows what changed about the way they are handed out.'],
+    what: 'The session key was rotated and one web pod failed to load the new one. It answered every request with a 500 in under a millisecond, while its health check, which only asks whether the process is alive, said yes. That alone was one visitor in six. Then the gateway was told to prefer the least busy pod. A pod that fails at once is never busy.',
+    tell: 'One address beside nearly every 500 in `kubectl logs deploy/gateway`. In `kubectl top pods` the pod with most of the visitors used almost no CPU.',
+    prevent: ['A readiness check that asks for a real page, so that a pod which cannot serve is not Ready.', 'Let the gateway count a 500 as a failure and rest that pod for a while.', 'Graph errors **per pod**. An average over six hides the one.'],
+    lesson: 'The average pod does not exist. When a group looks healthy and its visitors do not, look at the members.',
+    next: ['fastest-is-broken', 'quiet-rescue'],
   },
   {
     id: 'one-wrong-price', level: 2, title: 'One wrong price', minutes: 10, where: ['redis', 'db'], cause: ['loop', 'config'],

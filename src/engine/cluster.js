@@ -69,7 +69,11 @@ function schedule(w) {
   }
 }
 
-export function removePod(w, p) { w.pods.splice(w.pods.indexOf(p), 1); }
+export function removePod(w, p) {
+  // The gateway hears about it a moment later. Until then it keeps sending visitors.
+  if (w.gw && p.app === 'web' && p.ready && nodeOf(w, p)?.deadAt === null) w.gw.ghosts.push({ id: p.id, p, name: p.name, at: w.t, pre: specOf(w, p).preStop || 0 });
+  w.pods.splice(w.pods.indexOf(p), 1);
+}
 
 /** Which pod goes first when scaling down: the least useful one. */
 const doomed = (w) => (a, b) => (a.node !== null) - (b.node !== null) || a.ready - b.ready || b.born - a.born || b.id - a.id;
@@ -147,6 +151,7 @@ function crash(w, p, reason, msg) {
   p.crashes++; p.restarts++;
   const delay = p.crashes <= 1 ? 1 : Math.min(300, 10 * 2 ** (p.crashes - 2));
   Object.assign(p, { ready: false, started: null, until: w.t + delay, phase: delay > 5 ? 'CrashLoopBackOff' : 'Restarting', last: { reason, t: w.t, msg }, rf: 0, lf: 0, mem: 0 });
+  if (p.ill === 'down' || p.ill === 'hang') delete p.ill; // a fresh process
   note(w, 'Warning', reason === 'OOMKilled' ? 'OOMKilling' : reason === 'Unhealthy' ? 'Killing' : 'BackOff', `pod/${p.name}`, msg);
 }
 export { crash };
@@ -171,6 +176,7 @@ function kubelet(w, p) {
   if (p.mem > s.memLimit) { crash(w, p, 'OOMKilled', `Container ${p.app} exceeded its memory limit of ${s.memLimit}Mi (exit code 137)`); return; }
 
   const booted = age >= s.startup;
+  const sick = p.ill === 'down' || p.ill === 'hang'; // probes notice silence, and nothing subtler
   if ((w.t + p.id * 3) % PROBE.period) {
     // Between probes the only thing that changes is a pod finishing its start-up.
     if (!p.ready && booted && s.readiness === 'self' && p.rf < PROBE.failures) p.ready = true;
@@ -178,13 +184,13 @@ function kubelet(w, p) {
     return;
   }
   if (booted && s.readiness !== 'none') {
-    const ok = s.readiness === 'self' || depsOk(w, p.app);
+    const ok = !sick && (s.readiness === 'self' || depsOk(w, p.app));
     p.rf = ok ? 0 : p.rf + 1;
     if (ok) p.ready = true;
-    else if (p.rf >= PROBE.failures && p.ready) { p.ready = false; note(w, 'Warning', 'Unhealthy', `pod/${p.name}`, 'Readiness probe failed: GET /ready: 503 database check failed'); }
+    else if (p.rf >= PROBE.failures && p.ready) { p.ready = false; note(w, 'Warning', 'Unhealthy', `pod/${p.name}`, sick ? 'Readiness probe failed: GET /ready: context deadline exceeded' : 'Readiness probe failed: GET /ready: 503 database check failed'); }
   }
   if (booted && s.liveness !== 'none') {
-    const hung = s.liveness === 'shared' && f.wait > PROBE.timeoutMs;
+    const hung = sick || (s.liveness === 'shared' && f.wait > PROBE.timeoutMs);
     const dep = s.liveness === 'deep' && !depsOk(w, p.app);
     p.lf = hung || dep ? p.lf + 1 : 0;
     if (p.lf >= PROBE.failures) {
@@ -206,7 +212,7 @@ function machines(w) {
       const gone = w.t - n.deadAt;
       if (gone === GRACE.node) { n.notReady = true; note(w, 'Warning', 'NodeNotReady', `node/${n.name}`, `No heartbeat for ${GRACE.node}s`); }
       for (const p of w.pods.filter((x) => x.node === n.id)) {
-        if (gone >= (p.app === 'web' ? GRACE.target : GRACE.node)) p.ready = false;
+        if (gone >= (p.app === 'web' && !w.gw ? GRACE.target : GRACE.node)) p.ready = false;
         if (gone >= GRACE.node + GRACE.evict) { note(w, 'Normal', 'TaintManagerEviction', `pod/${p.name}`, 'Deleting pod from unreachable node'); removePod(w, p); }
       }
       if (gone >= 180 && !n.replaced && w.lostAz !== n.az) { n.replaced = true; note(w, 'Normal', 'InstanceReplaced', `node/${n.name}`, 'Auto Scaling group is replacing an unhealthy instance'); addNode(w, n.az); }

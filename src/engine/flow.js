@@ -11,6 +11,7 @@
 
 import { clamp, jitter, tailOver, quantile, meanOf, waitFor } from './math.js';
 import { APPS, DB_CLASSES, RELEASES } from './world.js';
+import { stepDoor, pinned } from './door.js';
 import { capacity, shareCpu, traits, podsOf, specOf } from './cluster.js';
 
 const FAST = 4; // ms for a refusal to come back
@@ -115,6 +116,13 @@ function serve(f, arr, slots, holdMs, cpuRps, queueMax) {
   f.rejShare = arr > 1e-9 ? clamp(rej / arr) : 0;
 }
 
+/** The latency at quantile p when requests come in several kinds: [how many, { p50, p99 }]. */
+export function mix(parts, p) {
+  const total = parts.reduce((x, y) => x + y[0], 0); if (!total) return 1; let lo = 0; let hi = 13; // e^13 ms is seven minutes
+  for (let i = 0; i < 44; i++) { const m = (lo + hi) / 2; const over = parts.reduce((x, [n, d]) => x + n * tailOver({ p50: Math.max(1, d.p50), p99: d.p99 }, Math.exp(m)), 0) / total; if (over > 1 - p) lo = m; else hi = m; }
+  return Math.exp((lo + hi) / 2);
+}
+
 export function surge(w) {
   let x = 1;
   for (const s of w.users.surges) {
@@ -152,7 +160,13 @@ export function stepFlow(w) {
 
   const uw = E('users', 'web');
   uw.maxTries = w.users.retries + 1;
-  const webArr = send(w, uw, entering, { retries: w.users.retries });
+  let webArr = send(w, uw, entering, { retries: w.users.retries });
+  // With a gateway in the cluster, some requests never reach a web pod, and a sick pod's share is lost there.
+  const atDoor = webArr; const gate = w.gw ? stepDoor(w, webArr, (F.web.hold || 60) / 1000) : null;
+  if (gate) {
+    const c = cap.web; const n = gate.okPods.length; const k = c.n ? n / c.n : 0; webArr = gate.toWeb;
+    Object.assign(c, { up: gate.okPods, n, slots: c.slots * k, queueMax: c.queueMax * k, dead: 0, cold: 0 }); F.web.n = n; F.web.slots = c.slots; F.web.eps = w.gw.known; w.gw.lostRps = (1 - w.users.checkoutShare) * gate.lost.get * atDoor + w.users.checkoutShare * gate.lost.post * atDoor; w.gw.worst = gate.worst;
+  }
 
   const demand = {};
   const need = (a, arr) => { demand[a] = { up: cap[a].up, per: cap[a].n ? (arr * cap[a].cpuMs * 1.25) / cap[a].n : 0 }; };
@@ -193,6 +207,18 @@ export function stepFlow(w) {
     f.own99 = c.cpuMs * 2.2 + cw * 4.6 + sw * 4.6 + f.wait * 1.1 + Math.min(1, f.thr * 1.4) * 95;
   };
 
+  /** Catalog again, but each pod gets the share of its own connections instead of an equal one. */
+  const one2one = (arr, holdDeps) => {
+    const c = cap.catalog; const f = F.catalog; const hold = c.cpuMs + holdDeps; const lim = grant.catalog / c.n; const Q = (w.pinq ??= {}); const each = [];
+    pinned(w, cap.web.up, c.up).forEach((s, i) => {
+      const g = { q: Q[c.up[i].id] || 0 }; serve(g, arr * s, c.slots / c.n, hold, lim / c.cpuMs, c.queueMax / c.n); g.id = c.up[i].id; g.util = clamp((g.done * c.cpuMs) / Math.min(lim, c.spec.cpuLimit || lim)); g.busy = clamp((g.done * hold) / 1000 / (c.slots / c.n));
+      const cw = Math.max(0, waitFor(c.cpuMs, g.util, 1) - g.wait); g.p50 = c.cpuMs * 0.8 + cw * 0.7 + g.wait; g.p99 = c.cpuMs * 2.2 + cw * 4.6 + g.wait * 1.1; each.push(g);
+    });
+    w.pinq = Object.fromEntries(each.map((g) => [g.id, g.q])); const sum = (k) => each.reduce((x, g) => x + g[k], 0); const parts = each.filter((g) => g.done > 0.01).map((g) => [g.done, g]);
+    Object.assign(f, { done: sum('done'), rej: sum('rej'), q: sum('q'), wait: parts.reduce((x, [n, g]) => x + n * g.wait, 0) / Math.max(0.01, sum('done')), rejShare: arr > 0 ? clamp(sum('rej') / arr) : 0, own50: mix(parts, 0.5), own99: mix(parts, 0.99), hot: Math.max(...each.map((g) => g.util)), each: each.map((g) => [g.id, g.done, g.util]) });
+    f.cpu = (f.done * c.cpuMs) / 1000; f.util = clamp((f.cpu * 1000) / c.n / Math.min(lim, c.spec.cpuLimit || lim)); f.conc = (f.done * hold) / 1000; f.busy = clamp(f.conc / c.slots);
+  };
+
   const wc = E('web', 'catalog'); const wk = E('web', 'checkout');
   const cr = E('catalog', 'redis'); const cd = E('catalog', 'db');
   const kp = E('checkout', 'pay'); const kd = E('checkout', 'db'); const kq = E('checkout', 'queue');
@@ -205,6 +231,7 @@ export function stepFlow(w) {
   const miss = w.redis.up ? 1 - w.redis.max * w.redis.warm * (w.redis.fit ?? 1) : 1;
   w.redis.hit = 1 - miss;
   run('catalog', catArr, 1 + miss * (cd.hold || 25));
+  if (spec.web.grpc && cap.catalog.n && cap.web.n) one2one(catArr, 1 + miss * (cd.hold || 25));
   send(w, cr, F.catalog.done, { retries: 0 });
   let missRps = F.catalog.done * miss;
   if (w.flags.coalesce) {
@@ -329,7 +356,8 @@ export function stepFlow(w) {
   F.worker.p50 = 170 + kd.hold; F.worker.p99 = 420 + kd.hold * 3; F.worker.by = jd.final > 0.001 ? { [`db: ${jd.why}`]: jd.final } : {};
 
   // --- what the visitors got ----------------------------------------------
-  look(w, uw, { timeout: w.users.timeout, retries: w.users.retries }, F.web);
+  const lostAt = (k) => (gate ? gate.lost[k] : 0); const lostAll = lostAt('get') * (1 - share) + lostAt('post') * share;
+  look(w, uw, { timeout: w.users.timeout, retries: w.users.retries }, F.web, { err: lostAll });
   // Two journeys share the same web pods: looking at an event, and buying a ticket.
   const path = (calls) => {
     const p50 = F.web.own50 + calls.reduce((x, e) => x + adds(e, 1, 0.5), 0);
@@ -340,12 +368,18 @@ export function stepFlow(w) {
   const door = reached * (1 - shed) * (1 - F.web.rejShare) * (1 - F.web.dead) * (1 - cap.web.err) * (1 - wc.final);
   const retried = w.users.retries && uw.f < 1 ? (1 - uw.final) / (1 - uw.f) : 1;
   const U = w.user;
-  U.browse = clamp(door * quickBrowse * retried);
-  U.buy = clamp(door * quickBuy * (1 - wk.final) * retried);
+  const dull = gate ? gate.late.reduce((x, [s, m]) => x + (m > w.slo.latency ? s : 0), 0) : 0; // answered, but too late to count
+  U.browse = clamp(door * quickBrowse * retried * (1 - lostAt('get')) * (1 - dull));
+  U.buy = clamp(door * quickBuy * (1 - wk.final) * retried * (1 - lostAt('post')) * (1 - dull));
   const ok = U.browse * (1 - share) + U.buy * share;
   const fast = quickBrowse * (1 - share) + quickBuy * share;
   U.rps = rps; U.good = ok; U.reached = reached;
   U.p50 = F.web.p50 + 9; U.p99 = F.web.p99 + 14;
+  if (gate && (lostAll > 0.0005 || gate.late.length)) {
+    // An error page in two milliseconds is a very fast answer. It makes the median look wonderful.
+    const parts = [[Math.max(0.001, 1 - lostAll - gate.late.reduce((x, l) => x + l[0], 0)), { p50: U.p50, p99: U.p99 }], [gate.quickLost, { p50: 11, p99: 16 }], [gate.gaveUp, { p50: 8000, p99: 8100 }], ...gate.late.map(([s, m]) => [s, { p50: m, p99: m * 1.3 }])].filter((x) => x[0] > 0.0004);
+    U.p50 = mix(parts, 0.5); U.p99 = mix(parts, 0.99);
+  }
   U.why = { tls: certOk ? 0 : 1, dns: w.dns.stale, shed, slow: door * (1 - fast), web: F.web.rejShare, dead: F.web.dead, errors: F.web.fail };
 
   // Refill the cache with the answers that made it back in time.
@@ -367,6 +401,7 @@ export function stepFlow(w) {
   // of the four search domains, and asks for an IPv4 and an IPv6 address every time.
   const dots = 2; // api.payments.example
   w.coredns.outside = payArr * 2 * (w.coredns.ndots > dots ? 5 : 1);
+  if (!spec.web.grpc) { delete F.catalog.hot; delete F.catalog.each; }
   w.coredns.qps = (webArr + catArr + buyArr) * 0.1 * 2 + w.coredns.outside;
 
   w.dns.stale = w.dns.movedAt === null ? 0 : t < w.dns.movedAt ? 0 : clamp(Math.max(1 - (t - w.dns.movedAt) / w.dns.ttl, (t - w.dns.movedAt) < 3600 ? 0.02 : 0));

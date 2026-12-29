@@ -4,13 +4,15 @@
 import { APPS, LABEL, plan, TF_ADDR, avg, burn, podsOf, nodeOf, specOf, NODE, DB_CLASSES, traits, RULES, defaultInfra } from '../engine/index.js';
 import { quantile, noise } from '../engine/math.js';
 import { age, table, clock, pct, ms, DB_HOST, DB_IP, podIp, errorLine } from './format.js';
+import { FILE, showDoor, doorDiff, doorEdit, doorCurl } from './door.js';
 import { kubectl, argocd, helm, KEY_OF, parseVal, flagOf, has } from './kube.js';
 
 export { clock, age, pct, ms, errorLine } from './format.js';
 
-const files = (w) => ['infra/main.tfvars', ...APPS.map((a) => `apps/${a}/values.yaml`)];
+const files = (w) => ['infra/main.tfvars', ...APPS.map((a) => `apps/${a}/values.yaml`), ...(w.git.work.door ? [FILE] : [])];
 const show = (w, f) => {
   if (f === 'infra/main.tfvars') return Object.entries(w.git.work.infra).map(([k, v]) => `${k.padEnd(24)} = ${typeof v === 'string' ? `"${v}"` : v}`).join('\n');
+  if (f === FILE) return showDoor(w.git.work.door);
   const a = f.split('/')[1];
   return Object.entries(LABEL).map(([k, v]) => `${v}: ${w.git.work.apps[a][k]}`).join('\n');
 };
@@ -18,7 +20,7 @@ const diffOf = (p, c) => {
   const out = [];
   for (const a of APPS) for (const k of Object.keys(LABEL)) if (p.apps[a][k] !== c.apps[a][k]) out.push([`apps/${a}/values.yaml`, LABEL[k], p.apps[a][k], c.apps[a][k]]);
   for (const k of Object.keys(c.infra)) if (p.infra[k] !== c.infra[k]) out.push(['infra/main.tfvars', k, p.infra[k], c.infra[k]]);
-  return out;
+  return [...out, ...doorDiff(p.door, c.door)];
 };
 const fmtDiff = (d) => {
   let last = '';
@@ -27,12 +29,12 @@ const fmtDiff = (d) => {
 
 function git(w, args) {
   const sub = args.shift(); const g = w.git; const head = g.commits.at(-1);
-  if (sub === 'status') { const d = diffOf(head, { apps: g.work.apps, infra: g.work.infra }); return [`On branch main`, g.unpushed ? `Your branch is ahead of 'origin/main' by ${g.unpushed} commit(s).` : "Your branch is up to date with 'origin/main'.", d.length ? `Changes not yet committed:\n${[...new Set(d.map((x) => x[0]))].map((f) => `        modified:   ${f}`).join('\n')}` : 'nothing to commit, working tree clean'].join('\n'); }
+  if (sub === 'status') { const d = diffOf(head, g.work); return [`On branch main`, g.unpushed ? `Your branch is ahead of 'origin/main' by ${g.unpushed} commit(s).` : "Your branch is up to date with 'origin/main'.", d.length ? `Changes not yet committed:\n${[...new Set(d.map((x) => x[0]))].map((f) => `        modified:   ${f}`).join('\n')}` : 'nothing to commit, working tree clean'].join('\n'); }
   if (sub === 'log') { const n = parseInt((args.find((a) => /^-n?\d+$/.test(a)) || '-10').replace(/\D/g, ''), 10); return g.commits.slice().reverse().slice(0, n).map((c, i) => `${c.sha} ${clock(c.t, false)} ${c.t < -43200 ? `(${age(w.t - c.t)} ago) ` : ''}${c.author.padEnd(6)} ${c.msg}${i === g.unpushed && g.unpushed ? '  (origin/main)' : ''}`).join('\n'); }
-  if (sub === 'show') { const c = args[0] && args[0] !== 'HEAD' ? g.commits.find((x) => x.sha.startsWith(args[0])) : head; if (!c) throw new Error(`fatal: ambiguous argument '${args[0]}'`); const d = c.n ? diffOf(g.commits[c.n - 1], c) : []; return `commit ${c.sha}\nAuthor: ${c.author}\nDate:   ${clock(c.t)}\n\n    ${c.msg}\n\n${fmtDiff(d) || '(no configuration changes)'}`; }
-  if (sub === 'diff') return fmtDiff(diffOf(head, { apps: g.work.apps, infra: g.work.infra })) || '(no changes)';
+  if (sub === 'show') { const back = args[0]?.match(/^HEAD(?:~(\d+)|(\^*))$/); const c = !args[0] ? head : back ? g.commits.at(-1 - (back[1] ? +back[1] : back[2].length)) : g.commits.find((x) => x.sha.startsWith(args[0])); if (!c) throw new Error(`fatal: ambiguous argument '${args[0]}'`); const d = c.n ? diffOf(g.commits[c.n - 1], c) : []; return `commit ${c.sha}\nAuthor: ${c.author}\nDate:   ${clock(c.t)}\n\n    ${c.msg}\n\n${fmtDiff(d) || '(no configuration changes)'}`; }
+  if (sub === 'diff') return fmtDiff(diffOf(head, g.work)) || '(no changes)';
   if (sub === 'add') return '';
-  if (sub === 'commit') { const msg = flagOf(args, '-m', '-am', '--message'); if (!diffOf(head, { apps: g.work.apps, infra: g.work.infra }).length) throw new Error('nothing to commit, working tree clean'); return { out: `[main] ${msg || 'Update configuration'}`, acts: [{ do: 'commit', msg: msg || 'Update configuration' }] }; }
+  if (sub === 'commit') { const msg = flagOf(args, '-m', '-am', '--message'); if (!diffOf(head, g.work).length) throw new Error('nothing to commit, working tree clean'); return { out: `[main] ${msg || 'Update configuration'}`, acts: [{ do: 'commit', msg: msg || 'Update configuration' }] }; }
   if (sub === 'push') return g.unpushed ? { out: 'To github.com:nightjar/platform.git\n   main -> main\nWebhook delivered to Argo CD.', acts: [{ do: 'push' }] } : 'Everything up-to-date';
   if (sub === 'revert') { const c = g.commits.find((x) => args.some((a) => !a.startsWith('-') && x.sha.startsWith(a))) || (args.includes('HEAD') ? head : null); if (!c || !c.n) throw new Error(`fatal: bad revision '${args.join(' ')}'`); return { out: `[main] Revert "${c.msg}"\nNot pushed yet: run git push`, acts: [{ do: 'revert', n: c.n }] }; }
   if (sub === 'pull') return 'Already up to date.';
@@ -40,10 +42,14 @@ function git(w, args) {
 }
 
 function edit(w, args) {
-  const f = args.shift(); const file = files(w).find((x) => x === f || x.split('/')[1] === f || (f === 'infra' && x.startsWith('infra')));
+  const f = args.shift(); const file = files(w).find((x) => x === f || x.split('/')[1] === f || (f === 'infra' && x.startsWith('infra')) || (f === 'gateway' && x === FILE));
   if (!file) throw new Error(`Which file? ${files(w).join('  ')}`);
   if (!args.length) return `${show(w, file)}\n\nChange a value with: edit ${file} key=value`;
   const infra = file.startsWith('infra'); const acts = []; const out = [];
+  if (file === FILE) {
+    for (const pair of args) { const i = pair.indexOf('='); if (i < 1) throw new Error(`Write it as one word, with quotes around the value: edit ${FILE} route.artists="PathPrefix /artists"`); const [key, val, was] = doorEdit(w, pair.slice(0, i), pair.slice(i + 1).replace(/^["']|["']$/g, '')); acts.push({ do: 'edit', file: 'gateway', key, val }); out.push(`${pair.slice(0, i)}: ${was} -> ${val === '' ? '(removed)' : val}`); }
+    return { out: `${file}\n${out.map((x) => `  ${x}`).join('\n')}\nSaved, not committed. Next: git commit -m "…" and git push.`, acts };
+  }
   for (const pair of args.join(' ').split(/\s+(?=[\w.]+=)/)) {
     const [k, ...r] = pair.split('='); const v = parseVal(r.join('=')); const key = infra ? (k in defaultInfra() ? k : null) : KEY_OF[k.toLowerCase()] || (k in LABEL ? k : null);
     if (!key) throw new Error(`No key "${k}" in ${file}. See: cat ${file}`);
@@ -86,6 +92,7 @@ function aws(w, args) {
     if (op === 'delete-message') return { out: 'Moved the failing messages to the dead-letter queue.', acts: [{ do: 'dropPoison' }] };
     if (op === 'receive-message') return w.queue.poison.length ? w.queue.poison.map((m) => `${m.id}  ApproximateReceiveCount=${m.seen}  body={"order":"ord_${m.id.slice(2)}","tickets":[]}`).join('\n') : 'm-4410  ApproximateReceiveCount=1  body={"order":"ord_4410","tickets":["A12","A13"]}';
   }
+  if (svc === 'elbv2' && w.gw) return table(['Target', 'Zone', 'State', 'What it is'], [['10.0.1.81', 'us-east-1a', 'healthy', 'gateway pod'], ['10.0.2.64', 'us-east-1b', 'healthy', 'gateway pod']]);
   if (svc === 'elbv2') return table(['Target', 'Zone', 'State', 'Reason'], podsOf(w, 'web').map((p) => { const n = nodeOf(w, p); return [podIp(w, p), n ? `us-east-1${n.az}` : '-', p.ready ? 'healthy' : n?.deadAt != null ? 'unhealthy' : 'initial', p.ready ? '' : n?.deadAt != null ? 'Target.Timeout' : 'Target.HealthChecks']; }));
   if (svc === 'autoscaling' || svc === 'eks') {
     if (/rebalance|suspend|update/.test(op || '') || op === 'set-desired-capacity') { const n = parseInt(flagOf(args, '--desired-capacity') || '0', 10); if (n > 0 && n <= 10) return { out: `Desired capacity set to ${n}`, acts: [{ do: 'aws', key: 'node_count', val: n }, { do: 'rebalance' }] }; throw new Error('Try: aws autoscaling set-desired-capacity --desired-capacity 4'); }
@@ -160,7 +167,8 @@ export function trace(w, kind = 'browse', slow = false) {
   const cap = (e, d) => { const s = e.slow > 0.5; return [s ? e.timeout : Math.min(q(d), e.timeout), s || e.fast > 0.5 || e.err > 0.5 ? e.why : null]; };
   const root = spans.length; add(0, 'edge', `${kind === 'buy' ? 'POST /orders' : 'GET /events/1041'}`, 0, 0);
   at = add(1, 'edge', 'CloudFront: TLS and cache lookup', 0, 6 + noise(w.seed, 'e', w.t) * 4);
-  at = add(1, 'alb', 'Load balancer picks a web pod', at, 1.4);
+  at = add(1, 'alb', w.gw ? 'Load balancer picks a gateway pod' : 'Load balancer picks a web pod', at, 1.4);
+  if (w.gw) at = add(1, 'gateway', `${w.gw.spec.engine}: match a rule, pick a web pod`, at, 0.4);
   const web0 = at; const webI = spans.length; add(1, 'web', 'web: handle request', at, 0);
   if (F.web.wait > 5) at = add(2, 'web', 'wait for a free worker', at, F.web.wait);
   at = add(2, 'web', 'render', at, F.web.cpu ? T.web && F.web.own50 - F.web.wait : 6);
@@ -225,8 +233,10 @@ function network(w, c, args) {
   if (c === 'curl') {
     if (/payments/.test(host)) { const P = w.pay; if (P.down) throw new Error('curl: (7) Failed to connect to api.payments.example port 443: Connection refused'); return `HTTP/2 ${P.over ? '429' : '200'}${P.over ? `\nretry-after: 10\nx-ratelimit-limit: ${P.limit} per second (rejected requests count)` : ''}\ntime_total: ${((P.p50 * P.slow) / 1000).toFixed(3)}s`; }
     if (w.t >= w.cert.expiresAt) throw new Error('curl: (60) SSL certificate problem: certificate has expired');
+    let rule = '';
+    if (w.gw) { const m = args.indexOf('-X'); const hs = args.flatMap((a, i) => (a === '-H' && args[i + 1]?.includes(':') ? [args[i + 1].split(/:\s*/)] : [])); const url = args.find((a) => /nightjar|^\//.test(a)) || '/'; const path = url.replace(/^(https?:\/\/)?[^/]*/, '') || '/'; const d = doorCurl(w, path, m >= 0 ? args[m + 1] : /order/.test(path) ? 'POST' : 'GET', Object.fromEntries(hs)); if (d.code) return `HTTP/2 ${d.code}\nserver: ${w.gw.spec.engine === 'nginx' ? 'nginx' : 'traefik'}\n\n${d.why}.`; rule = `\nmatched rule: ${d.rule}`; }
     const buy = /order|checkout/.test(host); const ok = buy ? w.user.buy : w.user.browse; const bad = noise(w.seed, 'curl', w.t) > ok;
-    return `HTTP/2 ${bad ? (w.flow.web.n ? 500 : 503) : 200}\nserver: CloudFront\ntime_namelookup: 0.002s  time_connect: 0.011s  time_appconnect: 0.024s  time_total: ${((bad ? w.user.p99 : w.user.p50) / 1000 + 0.02).toFixed(3)}s`;
+    return `HTTP/2 ${bad ? (w.flow.web.n ? 500 : 503) : 200}\nserver: CloudFront\ntime_namelookup: 0.002s  time_connect: 0.011s  time_appconnect: 0.024s  time_total: ${((bad ? w.user.p99 : w.user.p50) / 1000 + 0.02).toFixed(3)}s${rule}`;
   }
   return '';
 }
@@ -236,6 +246,7 @@ export const HELP = `Look
   kubectl logs deploy/<app>                    kubectl top pods|nodes
   alerts · slo · trace browse|buy [--slow] · query · psql · redis-cli info · queue
   dig · curl · nc · openssl s_client           ssh <node>  then  df -h, top, dmesg
+  With a gateway in the cluster: kubectl logs deploy/gateway · kubectl describe httproute www
 
 What changed?
   git log · git show <sha> · argocd app diff <app> · terraform plan · aws cloudtrail lookup-events
@@ -245,7 +256,7 @@ Act, quickly (the cluster)
   edgectl shed <percent> · flagctl set <flag> on|off · argocd app set <app> --sync-policy none
 
 Act, properly (git)
-  edit apps/<app>/values.yaml key=value · edit infra/main.tfvars key=value
+  edit apps/<app>/values.yaml key=value · edit infra/main.tfvars key=value · edit gateway/values.yaml key=value
   git commit -m "…" · git push · git revert <sha> · terraform apply
 
 Pipes work: | grep, head, tail, wc -l`;
@@ -253,7 +264,7 @@ Pipes work: | grep, head, tail, wc -l`;
 export const COMMANDS = ['kubectl', 'git', 'argocd', 'terraform', 'aws', 'psql', 'redis-cli', 'helm', 'edit', 'cat', 'ls', 'alerts', 'slo', 'trace', 'query', 'queue', 'dig', 'curl', 'nc', 'openssl', 'ssh', 'edgectl', 'flagctl', 'cmctl', 'help', 'clear'];
 
 function one(w, line, sh) {
-  const args = (line.match(/"[^"]*"|'[^']*'|\S+/g) || []).map((x) => (/^["'].*["']$/.test(x) ? x.slice(1, -1) : x));
+  const args = (line.match(/[^\s"'=]+=(?:"[^"]*"|'[^']*')|"[^"]*"|'[^']*'|\S+/g) || []).map((x) => (/^["'].*["']$/.test(x) ? x.slice(1, -1) : x));
   if (!args.length) return '';
   if (sh.host) { if (args[0] === 'exit' || args[0] === 'logout') { sh.host = null; return 'Connection closed.'; } return onHost(w, sh.host, line); }
   let c = args.shift();
@@ -336,7 +347,7 @@ export function complete(w, line) {
   let pool = COMMANDS;
   if (parts.length > 1) {
     const pods = w.pods.map((p) => p.name); const nodes = w.nodes.map((n) => n.name);
-    pool = { kubectl: ['get', 'describe', 'logs', 'top', 'events', 'scale', 'rollout', 'set', 'exec', 'delete', 'cordon', 'uncordon', 'drain', 'pods', 'deploy', 'nodes', 'hpa', 'events', 'pod', 'node', 'endpointslices', 'certificates', 'undo', 'history', 'status', 'restart', ...APPS.map((a) => `deploy/${a}`), ...pods, ...nodes, '--replicas=', '-o', 'wide', '--previous'], git: ['log', 'show', 'status', 'diff', 'commit', 'push', 'revert', ...w.git.commits.map((x) => x.sha)], argocd: ['app', 'list', 'get', 'diff', 'sync', 'set', 'rollback', '--sync-policy', 'none', 'automated', ...APPS], terraform: ['plan', 'apply', 'state'], aws: ['rds', 'describe-db-instances', 'ec2', 'describe-security-groups', 'authorize-security-group-ingress', 'cloudtrail', 'lookup-events', 'sqs', 'get-queue-attributes', 'receive-message', 'elbv2', 'describe-target-health', 'autoscaling', 'set-desired-capacity', 'health', 'describe-events', 'route53', 'iam'], edit: [...files(w), ...Object.values(LABEL).map((x) => `${x}=`), ...Object.keys(w.git.work.infra).map((x) => `${x}=`)], cat: files(w), ssh: nodes, trace: ['browse', 'buy', '--slow'], flagctl: ['list', 'set', 'coalesce', 'payLater', 'on', 'off'], edgectl: ['shed'], helm: ['list', 'get', 'values', 'template', ...APPS] }[c] || [];
+    pool = { kubectl: ['get', 'describe', 'logs', 'top', 'events', 'scale', 'rollout', 'set', 'exec', 'delete', 'cordon', 'uncordon', 'drain', 'pods', 'deploy', 'nodes', 'hpa', 'events', 'pod', 'node', 'endpointslices', 'certificates', 'httproute', 'gateway', 'deploy/gateway', 'undo', 'history', 'status', 'restart', ...APPS.map((a) => `deploy/${a}`), ...pods, ...nodes, '--replicas=', '-o', 'wide', '--previous'], git: ['log', 'show', 'status', 'diff', 'commit', 'push', 'revert', ...w.git.commits.map((x) => x.sha)], argocd: ['app', 'list', 'get', 'diff', 'sync', 'set', 'rollback', '--sync-policy', 'none', 'automated', ...APPS], terraform: ['plan', 'apply', 'state'], aws: ['rds', 'describe-db-instances', 'ec2', 'describe-security-groups', 'authorize-security-group-ingress', 'cloudtrail', 'lookup-events', 'sqs', 'get-queue-attributes', 'receive-message', 'elbv2', 'describe-target-health', 'autoscaling', 'set-desired-capacity', 'health', 'describe-events', 'route53', 'iam'], edit: [...files(w), ...Object.values(LABEL).map((x) => `${x}=`), ...Object.keys(w.git.work.infra).map((x) => `${x}=`)], cat: files(w), ssh: nodes, trace: ['browse', 'buy', '--slow'], flagctl: ['list', 'set', 'coalesce', 'payLater', 'on', 'off'], edgectl: ['shed'], helm: ['list', 'get', 'values', 'template', ...APPS] }[c] || [];
   }
   const hits = [...new Set(pool.filter((x) => x.startsWith(last) && x !== last))];
   if (!hits.length) return { line, hits };

@@ -1,8 +1,9 @@
 import { podsOf, nodeOf, specOf, requested, NODE, APPS, LABEL, drift, GRACE } from '../engine/index.js';
+import { doorKubectl } from './door.js';
 import { age, table, clock, podIp, logs, pct } from './format.js';
 
 export const KEY_OF = Object.fromEntries(Object.entries(LABEL).map(([k, v]) => [v.toLowerCase(), k]));
-const ENV = { WORKERS: 'workers', MAX_QUEUE: 'queueMax', DB_POOL_SIZE: 'pool', UPSTREAM_TIMEOUT_MS: 'timeout', UPSTREAM_RETRIES: 'retries', RETRY_BACKOFF: 'backoff', RETRY_BUDGET_PERCENT: 'retryBudget', CIRCUIT_BREAKER: 'breaker', LOG_LEVEL: 'logLevel' };
+const ENV = { WORKERS: 'workers', MAX_QUEUE: 'queueMax', DB_POOL_SIZE: 'pool', UPSTREAM_TIMEOUT_MS: 'timeout', UPSTREAM_RETRIES: 'retries', RETRY_BACKOFF: 'backoff', RETRY_BUDGET_PERCENT: 'retryBudget', CIRCUIT_BREAKER: 'breaker', LOG_LEVEL: 'logLevel', CATALOG_GRPC: 'grpc' };
 export const parseVal = (v) => (v === 'true' ? true : v === 'false' ? false : /^-?\d+(\.\d+)?(m|Mi|s|ms|%)?$/.test(v) ? parseFloat(v) : v.replace(/^["']|["']$/g, ''));
 
 const KIND = { po: 'pods', pod: 'pods', pods: 'pods', deploy: 'deployments', deployment: 'deployments', deployments: 'deployments', no: 'nodes', node: 'nodes', nodes: 'nodes', hpa: 'hpa', ev: 'events', event: 'events', events: 'events', svc: 'services', service: 'services', services: 'services', endpointslices: 'endpointslices', endpointslice: 'endpointslices', endpoints: 'endpointslices', ep: 'endpointslices', certificate: 'certificates', certificates: 'certificates', cert: 'certificates', rs: 'replicasets', replicasets: 'replicasets', httproute: 'httproutes', httproutes: 'httproutes', gateway: 'gateways', gateways: 'gateways' };
@@ -56,13 +57,13 @@ function get(w, args) {
     }));
   }
   if (k === 'replicasets') return table(['NAME', 'DESIRED', 'READY', 'IMAGE'], APPS.flatMap((a) => [...new Set(podsOf(w, a).map((p) => p.rev))].map((r) => { const ps = podsOf(w, a).filter((p) => p.rev === r); return [ps[0].name.split('-').slice(0, 2).join('-'), ps.length, ps.filter((p) => p.ready).length, `${a}:${specOf(w, ps[0]).image}`]; })));
-  if (k === 'nodes') return table(['NAME', 'STATUS', 'AGE', 'VERSION', 'ZONE', ...(wide ? ['INSTANCE'] : [])], w.nodes.map((n) => [n.name, nodeStatus(n), age(w.t - n.born), 'v1.36.2', `us-east-1${n.az}`, ...(wide ? [NODE.type] : [])]));
+  if (k === 'nodes') return table(['NAME', 'STATUS', 'AGE', 'VERSION', 'ZONE', ...(wide ? ['INSTANCE'] : [])], w.nodes.map((n) => [n.name, nodeStatus(n), age(w.t - n.born), 'v1.38.0', `us-east-1${n.az}`, ...(wide ? [NODE.type] : [])]));
   if (k === 'hpa') {
     const on = APPS.filter((a) => w.live[a].hpaMax);
     return on.length ? table(['NAME', 'REFERENCE', 'TARGETS', 'MINPODS', 'MAXPODS', 'REPLICAS'], on.map((a) => { const s = w.live[a]; const n = Math.max(1, podsOf(w, a).filter((p) => p.ready).length); return [a, `Deployment/${a}`, `cpu: ${Math.round(((w.rollout[a].cpuSeen || 0) * 1000) / n / s.cpuRequest * 100)}%/${s.hpaTarget}%`, s.hpaMin, s.hpaMax, s.replicas]; })) : 'No resources found in default namespace.';
   }
   if (k === 'events') return events(w, () => true);
-  if (k === 'services') return table(['NAME', 'TYPE', 'CLUSTER-IP', 'PORT(S)'], APPS.slice(0, 3).map((a, i) => [a, 'ClusterIP', `172.20.${40 + i * 31}.${17 + i * 60}`, '80/TCP']));
+  if (k === 'services') return table(['NAME', 'TYPE', 'CLUSTER-IP', 'PORT(S)'], APPS.slice(0, 3).map((a, i) => [a, 'ClusterIP', `172.20.${40 + i * 31}.${17 + i * 60}`, '80/TCP']).concat(Object.keys(w.services).map((n, i) => [n, 'ClusterIP', `172.20.9.${40 + i}`, '80/TCP'])));
   if (k === 'endpointslices') return table(['NAME', 'ADDRESSTYPE', 'PORTS', 'ENDPOINTS'], APPS.slice(0, 3).filter((a) => !name || name.startsWith(a)).map((a) => { const ps = podsOf(w, a).filter((p) => p.ready).map((p) => podIp(w, p)); return [`${a}-7x4kq`, 'IPv4', '8080', ps.length ? ps.slice(0, 4).join(',') + (ps.length > 4 ? ` + ${ps.length - 4} more...` : '') : '<unset>']; }));
   if (k === 'certificates') { const left = w.cert.expiresAt - w.t; return table(['NAME', 'READY', 'SECRET', 'EXPIRES'], [['nightjar-example', left > 0 ? 'True' : 'False', 'nightjar-example-tls', left > 0 ? `in ${age(left)}` : `${age(-left)} ago`]]); }
   if (k === 'gateways') return table(['NAME', 'CLASS', 'ADDRESS', 'PROGRAMMED'], [['public', 'amazon-alb', 'k8s-public-6f1c.us-east-1.elb.amazonaws.com', 'True']]);
@@ -120,6 +121,7 @@ const probe = (kind, path) => ({ none: '<none>', self: `http-get ${path} (own pr
 export function kubectl(w, args) {
   const cmd = args.shift();
   flagOf(args, '-n', '--namespace');
+  const atDoor = doorKubectl(w, cmd, args); if (atDoor !== null) return atDoor;
   if (cmd === 'get') return get(w, args);
   if (cmd === 'describe') return describe(w, args);
   if (cmd === 'events') return events(w, () => true);
@@ -127,7 +129,7 @@ export function kubectl(w, args) {
     const k = KIND[args[0]];
     if (k === 'nodes') return table(['NAME', 'CPU(cores)', 'CPU%', 'MEMORY(bytes)', 'MEMORY%'], w.nodes.filter((n) => !n.notReady).map((n) => { const mem = 1900 + w.pods.filter((p) => p.node === n.id).reduce((s, p) => s + p.mem, 0); return [n.name, `${Math.round(n.cpu * NODE.allocCpu)}m`, pct(n.cpu), `${Math.round(mem)}Mi`, pct(mem / NODE.allocMem)]; }));
     const sel = flagOf(args, '-l', '--selector')?.split('=')[1];
-    return table(['NAME', 'CPU(cores)', 'MEMORY(bytes)'], w.pods.filter((p) => p.started !== null && (!sel || p.app === sel)).map((p) => { const f = w.flow[p.app]; return [p.name, `${Math.round(p.ready && f.n ? (f.cpu * 1000) / f.n : 3)}m`, `${Math.round(p.mem)}Mi`]; }));
+    return table(['NAME', 'CPU(cores)', 'MEMORY(bytes)'], w.pods.filter((p) => p.started !== null && (!sel || p.app === sel)).map((p) => { const f = w.flow[p.app]; const one = f.each?.find((x) => x[0] === p.id); return [p.name, `${Math.round(p.ill && p.ill !== 'slow' ? 4 : one ? one[2] * w.live[p.app].cpuRequest * 2 : p.ready && f.n ? (f.cpu * 1000) / f.n : 3)}m`, `${Math.round(p.mem)}Mi`]; }));
   }
   if (cmd === 'logs') {
     const prev = has(args, '--previous', '-p'); const n = parseInt(flagOf(args, '--tail') || '14', 10); has(args, '-f', '--follow'); flagOf(args, '--since');
@@ -137,7 +139,7 @@ export function kubectl(w, args) {
     if (!APPS.includes(app)) throw new Error('error: expected a pod, deploy/<name> or -l app=<name>');
     if (pod && (prev || pod.started === null)) return pod.last ? `${clock(pod.last.t)} ${pod.last.msg}` : `Error from server (BadRequest): ${prev ? `previous terminated container "${app}" not found` : `container "${app}" is waiting to start`}`;
     const broken = podsOf(w, app).filter((p) => p.last && w.t - p.last.t < 120);
-    const lines = w.flow[app].n ? logs(w, app, Math.min(60, n)) : [];
+    const lines = w.flow[app].n ? logs(w, app, Math.min(60, n), null, pod) : [];
     return [...broken.slice(0, 3).map((p) => `${clock(p.last.t)}.000Z FATAL ${p.last.msg}`), ...lines].slice(-Math.max(1, n)).join('\n') || '(no output: no running container)';
   }
   if (cmd === 'scale') {

@@ -24,6 +24,7 @@ export function fill(w, cmd) {
   return cmd.replace(/\{(\w+):([^}]+)\}/g, (_, kind, arg) => {
     if (kind === 'sha') return w.git.commits.find((c) => c.msg.startsWith(arg))?.sha || 'none';
     if (kind === 'dead') return podsOf(w, arg).find((p) => nodeOf(w, p)?.deadAt != null)?.name || 'none';
+    if (kind === 'sick') return podsOf(w, arg).find((p) => p.ill)?.name || 'none';
     if (kind === 'node' && arg === 'fullest') return w.nodes.filter((n) => !n.pressure).sort((a, b) => b.disk - a.disk)[0].name;
     if (kind === 'node') return (w.nodes.find((n) => n.pressure) || w.nodes[0]).name;
     return arg;
