@@ -1,4 +1,5 @@
-# Publishes the site. Turn it on once: Settings, Pages, Source: GitHub Actions.
+# Publishes the site, as soon as the repository is public.
+# Turn it on once: Settings, Pages, Source: GitHub Actions.
 name: Publish
 on:
   push:
@@ -13,6 +14,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   publish:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
