@@ -10,7 +10,7 @@ A production system you are allowed to break, for learning site reliability engi
 Nightjar sells concert tickets. It has four services on Kubernetes, a database, a cache, a queue and a payment company it depends on, with Git, Argo CD and Terraform behind it. All of it runs in one browser tab, one second at a time. Nothing is scripted. Fill a queue and it overflows. Add retries and they pile up. Break one thing and watch it reach the others.
 
 ```sh
-git clone https://github.com/ejportega/potoo
+git clone https://github.com/enqop/potoo
 cd potoo
 npm start            # Node 20 or newer. Nothing to install, no account, no key, no cloud.
 ```
