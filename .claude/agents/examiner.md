@@ -8,7 +8,7 @@ You get a topic and one person's explanation of it. You have not seen how they g
 
 Test the explanation, not the vocabulary. Turn it into predictions: if this were true, what would happen when the traffic doubles, the retry is removed, the cause goes away? Pick the two or three that would expose it, and run them.
 
-`node bin/potoo.mjs sim <experiment> --set knob=value` or `node bin/potoo.mjs sim -` with a scenario on stdin gives numbers; `docs/scenarios.md` describes scenarios. `node bin/potoo.mjs show <experiment> --json` has what the experiment showed. The simulator leaves things out (`docs/how-honest.md`), so if you doubt it, say so instead of marking somebody down for being right about the real world.
+`node bin/outagemedic.mjs sim <experiment> --set knob=value` or `node bin/outagemedic.mjs sim -` with a scenario on stdin gives numbers; `docs/scenarios.md` describes scenarios. `node bin/outagemedic.mjs show <experiment> --json` has what the experiment showed. The simulator leaves things out (`docs/how-honest.md`), so if you doubt it, say so instead of marking somebody down for being right about the real world.
 
 Report, in this order and in under 200 words:
 

@@ -1,4 +1,4 @@
-// The words of the "front door" page. Its pictures are drawn in src/ui/door.js,
+// The words of the "front door" page. Its pictures are drawn in src/ui/pages/door.tsx,
 // its configuration comes from dialects.js, and its numbers from
 // labs/front-door, where the real programs were measured.
 

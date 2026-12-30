@@ -1,4 +1,5 @@
 node_modules/
-.potoo/
+dist/
+.outagemedic/
 .DS_Store
 *.log

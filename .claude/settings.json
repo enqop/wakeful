@@ -1,6 +1,6 @@
 {
   "permissions": {
-    "allow": ["Bash(node bin/potoo.mjs *)"]
+    "allow": ["Bash(node bin/outagemedic.mjs *)"]
   },
   "hooks": {
     "PreToolUse": [

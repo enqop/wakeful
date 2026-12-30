@@ -1,7 +1,7 @@
 {
-  "name": "potoo",
+  "name": "outagemedic",
   "version": "0.1.0",
-  "description": "Learn site reliability engineering on a production system you are allowed to break.",
+  "description": "Learn how real systems work, from the very beginning, on a production system you are allowed to break.",
   "type": "module",
   "license": "MIT",
   "author": "Enrique Jose Ortega",
@@ -19,10 +19,27 @@
     "node": ">=20"
   },
   "bin": {
-    "potoo": "bin/potoo.mjs"
+    "outagemedic": "bin/outagemedic.mjs"
   },
   "scripts": {
-    "start": "node bin/serve.mjs",
-    "test": "node --test test/*.test.mjs"
+    "start": "npm run --silent build && node bin/serve.mjs",
+    "dev": "vite",
+    "build": "vite build --logLevel warn",
+    "test": "node --test test/*.test.mjs",
+    "types": "tsc",
+    "design": "enqop-ui check src/ui"
+  },
+  "devDependencies": {
+    "@enqop/ui": "file:vendor/enqop-ui-0.1.0.tgz",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "lucide-react": "^1.97.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   }
 }

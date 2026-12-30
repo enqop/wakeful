@@ -9,7 +9,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const now = join(process.env.POTOO_HOME || join(root, '.potoo'), 'incident.json');
+const now = join(process.env.OUTAGEMEDIC_HOME || join(root, '.outagemedic'), 'incident.json');
 
 /** Is there an incident that somebody is still working on? */
 export function running() {
@@ -22,7 +22,7 @@ export function running() {
   }
 }
 
-const ANSWERS = ['src/content/incidents.js', '.potoo/incidents'].map((f) => join(root, f));
+const ANSWERS = ['src/content/incidents.js', '.outagemedic/incidents'].map((f) => join(root, f));
 const inside = (dir, f) => !relative(dir, f).startsWith('..');
 
 /** Would this tool call show the answers? */
@@ -34,11 +34,11 @@ export function shows(tool, input, cwd = root) {
   }
   if (tool === 'Bash') {
     const c = input.command || '';
-    if (/incidents\.js|\.potoo\/incidents|src\/content(?!\/(?!incidents)\w)/.test(c)) return true;
+    if (/incidents\.js|\.outagemedic\/incidents|src\/content(?!\/(?!incidents)\w)/.test(c)) return true;
     // Searches through everything, and history with contents.
     return (
       /\bgit\s+(grep|show|diff|log\s.*(-p|--patch))\b|\brg\b|\bgrep\s+(-\w*[rR]|--recursive)/.test(c) &&
-      !/bin\/potoo\.mjs/.test(c)
+      !/bin\/outagemedic\.mjs/.test(c)
     );
   }
   return false;
@@ -55,7 +55,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           hookEventName: 'PreToolUse',
           permissionDecision: 'deny',
           permissionDecisionReason:
-            'An incident is running, so its answer is sealed. Look at the system instead: `node bin/potoo.mjs look`, `node bin/potoo.mjs ask "git log"`. It opens when the incident is over.',
+            'An incident is running, so its answer is sealed. Look at the system instead: `node bin/outagemedic.mjs look`, `node bin/outagemedic.mjs ask "git log"`. It opens when the incident is over.',
         },
       }),
     );

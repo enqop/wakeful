@@ -12,7 +12,7 @@ import { INTENTS, specFor } from '../../src/content/door.js';
 
 const keys = Object.keys(INTENTS);
 const sets = [[], ...keys.map((k) => [k]), ...keys.flatMap((a, i) => keys.slice(i + 1).map((b) => [a, b])), keys];
-const dir = mkdtempSync(join(tmpdir(), 'potoo-'));
+const dir = mkdtempSync(join(tmpdir(), 'outagemedic-'));
 chmodSync(dir, 0o755);
 const docker = (args, input) => spawnSync('docker', args, { input, encoding: 'utf8' });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -101,7 +101,7 @@ const kubectl = (input) =>
     const c = spawn('docker', [
       'exec',
       '-i',
-      'potoo-gateway-kube-1',
+      'outagemedic-gateway-kube-1',
       'kubectl',
       'apply',
       '--dry-run=server',

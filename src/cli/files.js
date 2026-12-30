@@ -1,4 +1,4 @@
-// What the command line keeps on disk. All of it is in .potoo/, and all of it
+// What the command line keeps on disk. All of it is in .outagemedic/, and all of it
 // is yours: plain JSON and Markdown, on this machine only.
 
 import { readFileSync, writeFileSync, mkdirSync, renameSync, existsSync, readdirSync, statSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { isSession } from '../content/session.js';
 import { incident, INCIDENTS } from '../content/incidents.js';
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const home = process.env.POTOO_HOME || join(root, '.potoo');
+export const home = process.env.OUTAGEMEDIC_HOME || join(root, '.outagemedic');
 const BOOK = join(home, 'logbook.json');
 const NOW = join(home, 'incident.json');
 
@@ -38,7 +38,7 @@ export const session = () => {
 };
 export const keepSession = (s) => write(NOW, JSON.stringify(s, null, 2));
 
-/** Incidents of your own live in .potoo/incidents/, or anywhere if you give the path. */
+/** Incidents of your own live in .outagemedic/incidents/, or anywhere if you give the path. */
 export const own = () => {
   const d = join(home, 'incidents');
   if (!existsSync(d)) return [];

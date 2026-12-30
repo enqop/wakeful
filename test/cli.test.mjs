@@ -12,12 +12,12 @@ import { fill, play } from '../src/content/desk.js';
 import { fresh, merge, calibration, overconfidence } from '../src/content/book.js';
 import { ACTIONS, defaultInfra, defaultValues, slice } from '../src/engine/index.js';
 
-const bin = new URL('../bin/potoo.mjs', import.meta.url).pathname;
+const bin = new URL('../bin/outagemedic.mjs', import.meta.url).pathname;
 const hook = new URL('../.claude/hooks/sealed.mjs', import.meta.url).pathname;
 const desk = () => {
-  const POTOO_HOME = mkdtempSync(join(tmpdir(), 'potoo-'));
-  const env = { ...process.env, POTOO_HOME };
-  const potoo = (...args) => {
+  const OUTAGEMEDIC_HOME = mkdtempSync(join(tmpdir(), 'outagemedic-'));
+  const env = { ...process.env, OUTAGEMEDIC_HOME };
+  const outagemedic = (...args) => {
     try {
       return execFileSync(process.execPath, [bin, ...args], {
         env,
@@ -30,53 +30,53 @@ const desk = () => {
   };
   const seal = (tool_name, tool_input) =>
     execFileSync(process.execPath, [hook], { env, encoding: 'utf8', input: JSON.stringify({ tool_name, tool_input }) });
-  return { home: POTOO_HOME, potoo, seal };
+  return { home: OUTAGEMEDIC_HOME, outagemedic, seal };
 };
 
 test('an incident, one command at a time, from the page to the look back', () => {
-  const { potoo, home } = desk();
-  assert.match(potoo('look'), /FAILED[\s\S]*No incident is running/);
-  assert.match(potoo('page', 'nobody-can-buy'), /PAGE .*Checkout is failing/);
-  assert.match(potoo('ask', 'kubectl rollout undo deploy/catalog'), /would change the system/);
-  assert.match(potoo('over'), /It is not over/);
-  assert.match(potoo('call', 'catalog', 'release', '75'), /catalog, a new release, 75% sure/);
-  assert.match(potoo('do', 'git revert HEAD~1'), /Revert "catalog 4.3.0/);
-  assert.match(potoo('do', 'git push'), /main -> main/);
-  assert.match(potoo('wait', '150'), /good requests 100%/);
-  const end = JSON.parse(potoo('over', '--json'));
+  const { outagemedic, home } = desk();
+  assert.match(outagemedic('look'), /FAILED[\s\S]*No incident is running/);
+  assert.match(outagemedic('page', 'nobody-can-buy'), /PAGE .*Checkout is failing/);
+  assert.match(outagemedic('ask', 'kubectl rollout undo deploy/catalog'), /would change the system/);
+  assert.match(outagemedic('over'), /It is not over/);
+  assert.match(outagemedic('call', 'catalog', 'release', '75'), /catalog, a new release, 75% sure/);
+  assert.match(outagemedic('do', 'git revert HEAD~1'), /Revert "catalog 4.3.0/);
+  assert.match(outagemedic('do', 'git push'), /main -> main/);
+  assert.match(outagemedic('wait', '150'), /good requests 100%/);
+  const end = JSON.parse(outagemedic('over', '--json'));
   assert.equal(end.recovered, true);
   assert.equal(end.hypothesisWas, 'yes');
   assert.match(end.moves[0].effect, /^saved/);
   assert.match(readFileSync(end.postmortem, 'utf8'), /## Timeline[\s\S]*`git push`[\s\S]*Recovered/);
   assert.ok(end.postmortem.startsWith(home));
-  assert.equal(JSON.parse(potoo('log', '--json')).incidents.length, 1);
+  assert.equal(JSON.parse(outagemedic('log', '--json')).incidents.length, 1);
   // Looking back twice does not count twice.
-  potoo('over');
-  assert.equal(JSON.parse(potoo('log', '--json')).incidents.length, 1);
+  outagemedic('over');
+  assert.equal(JSON.parse(outagemedic('log', '--json')).incidents.length, 1);
 });
 
 test('the path can be read in the terminal, and it knows where you are', () => {
-  const { potoo } = desk();
-  assert.match(potoo('list'), /1\. One computer[\s\S]*learn server[\s\S]*11\. On your own/);
-  assert.match(potoo('learn', 'docker'), /What is Docker\?[\s\S]*container/);
-  assert.match(potoo('learn', 'nonsense'), /^FAILED[\s\S]*No lesson/);
-  const l = JSON.parse(potoo('learn', 'docker', '--json'));
+  const { outagemedic } = desk();
+  assert.match(outagemedic('list'), /1\. One computer[\s\S]*learn server[\s\S]*11\. On your own/);
+  assert.match(outagemedic('learn', 'docker'), /What is Docker\?[\s\S]*container/);
+  assert.match(outagemedic('learn', 'nonsense'), /^FAILED[\s\S]*No lesson/);
+  const l = JSON.parse(outagemedic('learn', 'docker', '--json'));
   assert.equal(l.id, 'docker');
-  const all = JSON.parse(potoo('list', '--json'));
+  const all = JSON.parse(outagemedic('list', '--json'));
   assert.equal(all.path.length, 11);
 });
 
 test('the outcome of an experiment is withheld until there is a prediction', () => {
-  const { potoo } = desk();
-  const before = potoo('show', 'three-tries', '--json');
+  const { outagemedic } = desk();
+  const before = outagemedic('show', 'three-tries', '--json');
   assert.equal(JSON.parse(before).predicted, false);
   assert.ok(!/whatHappened|"why"/.test(before));
   assert.match(
-    potoo('try', 'three-tries', '--answer', '9', '--sure', '95'),
+    outagemedic('try', 'three-tries', '--answer', '9', '--sure', '95'),
     /surprised you[\s\S]*The answer: 27 queries/,
   );
-  assert.match(JSON.parse(potoo('show', 'three-tries', '--json')).whatHappened, /27/);
-  const log = JSON.parse(potoo('log', '--json'));
+  assert.match(JSON.parse(outagemedic('show', 'three-tries', '--json')).whatHappened, /27/);
+  const log = JSON.parse(outagemedic('log', '--json'));
   assert.deepEqual([log.predictions[0].right, log.predictions[0].sure], [false, 95]);
 });
 
@@ -98,21 +98,21 @@ for (const id of ['nobody-can-buy', 'five-are-fine', 'where-is-my-ticket'])
   });
 
 test('an incident of your own is played to the end before it is called fair', () => {
-  const { potoo, home } = desk();
+  const { outagemedic, home } = desk();
   const f = join(home, 'mine.json');
   const mine = { ...INCIDENTS[0], id: 'mine' };
   writeFileSync(f, JSON.stringify(mine));
-  assert.match(potoo('check', f), /^Fair/);
+  assert.match(outagemedic('check', f), /^Fair/);
   writeFileSync(f, JSON.stringify({ ...mine, fix: mine.wrong[0].cmds }));
-  assert.match(potoo('check', f), /does not end it/);
+  assert.match(outagemedic('check', f), /does not end it/);
   writeFileSync(f, JSON.stringify({ ...mine, wrong: [{ say: 'Roll back', cmds: mine.fix }] }));
-  assert.match(potoo('check', f), /listed as a wrong move, but it ends the incident/);
+  assert.match(outagemedic('check', f), /listed as a wrong move, but it ends the incident/);
   writeFileSync(f, JSON.stringify({ ...mine, hints: [], scn: { events: [{ at: 1, do: 'magic' }] } }));
-  assert.match(potoo('check', f), /"hints" needs at least 3[\s\S]*"magic" is not something/);
+  assert.match(outagemedic('check', f), /"hints" needs at least 3[\s\S]*"magic" is not something/);
 });
 
 test('any scenario can be run and read', () => {
-  const { potoo, home } = desk();
+  const { outagemedic, home } = desk();
   const f = join(home, 's.json');
   writeFileSync(
     f,
@@ -122,17 +122,17 @@ test('any scenario can be run and read', () => {
       commands: [[30, 'kubectl scale deploy/web --replicas=9']],
     }),
   );
-  const r = JSON.parse(potoo('sim', f, '--keys', 'rps,web.replicas', '--every', '20', '--json'));
+  const r = JSON.parse(outagemedic('sim', f, '--keys', 'rps,web.replicas', '--every', '20', '--json'));
   assert.deepEqual(r.keys, ['t', 'rps', 'web.replicas']);
   assert.ok(r.rows[2][1] > 1.8 * r.rows[0][1] && r.rows[1][2] > 6, JSON.stringify(r.rows));
-  assert.match(potoo('sim', 'knee', '--set', 'pods=10'), /user\.p99/);
+  assert.match(outagemedic('sim', 'knee', '--set', 'pods=10'), /user\.p99/);
 });
 
 test('while an incident is running, its answer is sealed', () => {
-  const { potoo, seal } = desk();
+  const { outagemedic, seal } = desk();
   const read = ['Read', { file_path: new URL('../src/content/incidents.js', import.meta.url).pathname }];
   assert.equal(seal(...read), '');
-  potoo('page', 'very-quiet');
+  outagemedic('page', 'very-quiet');
   for (const [tool, input] of [
     read,
     ['Grep', { pattern: 'expired' }],
@@ -145,11 +145,11 @@ test('while an incident is running, its answer is sealed', () => {
   for (const [tool, input] of [
     ['Read', { file_path: 'docs/scenarios.md' }],
     ['Grep', { pattern: 'x', path: 'src/engine' }],
-    ['Bash', { command: 'node bin/potoo.mjs ask "git show HEAD~1"' }],
+    ['Bash', { command: 'node bin/outagemedic.mjs ask "git show HEAD~1"' }],
     ['Bash', { command: 'cat src/content/experiments.js' }],
   ])
     assert.equal(seal(tool, input), '', JSON.stringify(input));
-  potoo('over', '--give-up');
+  outagemedic('over', '--give-up');
   assert.equal(seal(...read), '');
 });
 
@@ -182,8 +182,8 @@ test('the guide to scenarios is complete, and its example runs', () => {
   for (const k of Object.keys(defaultValues().web)) assert.ok(guide.includes(`\`${k}\``), `not in the guide: ${k}`);
   for (const k of Object.keys(defaultInfra())) assert.ok(guide.includes(`\`${k}\``), `not in the guide: ${k}`);
   const example = guide.match(/```json\n([\s\S]*?)```/)[1];
-  const { potoo, home } = desk();
+  const { outagemedic, home } = desk();
   writeFileSync(join(home, 'g.json'), example);
-  const out = JSON.parse(potoo('sim', join(home, 'g.json'), '--keys', 'buy', '--every', '60', '--json'));
+  const out = JSON.parse(outagemedic('sim', join(home, 'g.json'), '--keys', 'buy', '--every', '60', '--json'));
   assert.ok(out.rows[1][1] < 0.6 && out.rows.at(-1)[1] > 0.99, JSON.stringify(out.rows));
 });

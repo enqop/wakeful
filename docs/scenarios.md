@@ -17,10 +17,10 @@ A scenario is a starting state and a list of things that happen. It is plain JSO
 ```
 
 ```sh
-node bin/potoo.mjs sim my.json --keys buy,pay.arr --every 20
-node bin/potoo.mjs sim - < my.json
-node bin/potoo.mjs sim knee --set pods=10      # an experiment, with a knob turned
-node bin/potoo.mjs sim                         # everything that can happen, everything that can be read
+node bin/outagemedic.mjs sim my.json --keys buy,pay.arr --every 20
+node bin/outagemedic.mjs sim - < my.json
+node bin/outagemedic.mjs sim knee --set pods=10      # an experiment, with a knob turned
+node bin/outagemedic.mjs sim                   # everything that can happen, everything that can be read
 ```
 
 `setup` happens before the system settles, so it has "always been like that". `events` happen at a second of your choice. `commands` are typed at that second, exactly as in the terminal. The same scenario always gives the same result, to the last digit.
@@ -84,7 +84,7 @@ Releases that behave differently: web `7.1.3` (1% errors) and `7.2.0` (30%), cat
 
 ## What can be read
 
-`good`, `browse`, `buy` (shares of visitors), `rps`, `user.p50`, `user.p99`. For each of `web`, `catalog`, `checkout`, `worker`, `db`: `.arr`, `.done`, `.fail`, `.p50`, `.p99`, `.util` (CPU), `.busy` (workers), `.q` (waiting). For the apps also `.n` (ready pods), `.pods`, `.mem`, `.thr` (throttled slices). `db.conns`, `db.want`, `redis.hit`, `pay.arr`, `pay.fail`, `queue.depth`, `queue.age`, `restarts`, `pending`, `gw.502`, `gw.504`, `gw.none` (never answered). The full list is `potoo sim`.
+`good`, `browse`, `buy` (shares of visitors), `rps`, `user.p50`, `user.p99`. For each of `web`, `catalog`, `checkout`, `worker`, `db`: `.arr`, `.done`, `.fail`, `.p50`, `.p99`, `.util` (CPU), `.busy` (workers), `.q` (waiting). For the apps also `.n` (ready pods), `.pods`, `.mem`, `.thr` (throttled slices). `db.conns`, `db.want`, `redis.hit`, `pay.arr`, `pay.fail`, `queue.depth`, `queue.age`, `restarts`, `pending`, `gw.502`, `gw.504`, `gw.none` (never answered). The full list is `outagemedic sim`.
 
 ## An incident is a scenario with words
 
@@ -115,4 +115,4 @@ Add these and it can be played by somebody else:
 
 Times in `fix` are seconds after the page. Names that only exist at run time go in braces: `{sha:part of a commit message}`, `{sick:web}`, `{dead:web}` (a pod on a dead machine), `{node:fullest}`. If nothing pages anyone, set `pageAt`. If what suffers is the queue, add `"metric": ["queue.age", "age of the oldest email", "dur"]`.
 
-`node bin/potoo.mjs check my-incident.json` plays all of it and tells you what is not true.
+`node bin/outagemedic.mjs check my-incident.json` plays all of it and tells you what is not true.

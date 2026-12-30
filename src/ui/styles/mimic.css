@@ -1,0 +1,98 @@
+@import '@enqop/ui/fonts/special-gothic.css';
+@import '@enqop/ui/fonts/commit-mono.css';
+
+@supports (color: light-dark(white, black)) {
+  [data-theme='mimic'] {
+    /* This theme in one word. The studio and `enqop-ui theme` open it */
+    --recipe: 'mimic.sf6c026.b0d5c4d.t50.y5.n12.c60.mhard.eink.hfilled.vgrid.r30.oloud.xspecial-gothic.a60.q20';
+
+    /* Colour: light-dark(light, dark) */
+    --background: light-dark(oklch(0.876 0.028 175.8), oklch(0.232 0.035 175.8));
+    --foreground: light-dark(oklch(0.19 0.038 175.8), oklch(0.951 0.011 175.8));
+    --card: light-dark(oklch(0.977 0.009 175.8), oklch(0.285 0.038 175.8));
+    --popover: light-dark(oklch(0.977 0.009 175.8), oklch(0.317 0.038 175.8));
+    --muted: light-dark(oklch(0.932 0.017 175.8), oklch(0.343 0.038 175.8));
+    --muted-foreground: light-dark(oklch(0.4 0.028 175.8), oklch(0.76 0.025 175.8));
+    --border: light-dark(oklch(0.19 0.038 175.8), oklch(0.12 0.025 175.8));
+    --separator: light-dark(oklch(0.19 0.038 175.8 / 0.142), oklch(0.951 0.011 175.8 / 0.119));
+    --edge: light-dark(oklch(0.19 0.038 175.8), oklch(0.12 0.025 175.8));
+    --input: light-dark(oklch(0.19 0.038 175.8), oklch(0.64 0.03 175.8));
+    --primary: light-dark(oklch(0.19 0.038 175.8), oklch(0.951 0.011 175.8));
+    --primary-foreground: light-dark(oklch(0.995 0.002 175.8), oklch(0.232 0.035 175.8));
+    --secondary: light-dark(oklch(0.859 0.034 175.8), oklch(0.385 0.042 175.8));
+    --signal: oklch(0.834 0.163 86.9);
+    --signal-foreground: oklch(0.17 0.035 175.8);
+    --destructive: light-dark(oklch(0.55 0.21 26), oklch(0.62 0.21 25));
+    --destructive-foreground: light-dark(oklch(1 0 0), oklch(0.17 0.035 175.8));
+    --success: light-dark(oklch(0.55 0.129 158), oklch(0.78 0.128 158));
+    --warning: light-dark(oklch(0.74 0.155 68), oklch(0.78 0.147 68));
+    --info: light-dark(oklch(0.54 0.145 248), oklch(0.78 0.118 248));
+    --chart-1: light-dark(oklch(0.46 0.165 265), oklch(0.63 0.165 265));
+    --chart-2: light-dark(oklch(0.6 0.162 130), oklch(0.77 0.165 130));
+    --chart-3: light-dark(oklch(0.46 0.165 355), oklch(0.63 0.165 355));
+    --chart-4: light-dark(oklch(0.6 0.11 220), oklch(0.77 0.14 220));
+    --chart-5: light-dark(oklch(0.46 0.115 55), oklch(0.63 0.156 55));
+
+    /* The hold */
+    --hold: oklch(0.834 0.163 86.9);
+    --hold-foreground: oklch(0.17 0.035 175.8);
+    --hold-soft: light-dark(oklch(0.943 0.04 97), oklch(0.373 0.042 137.4));
+    --hold-stem: light-dark(oklch(0.19 0.038 175.8), oklch(0.951 0.011 175.8));
+    --hold-stem-width: 4px;
+    --hold-stem-height: 100%;
+    --hold-radius: 0px;
+
+    /* Light and shadow */
+    --depth-control: 0 3px 0 light-dark(oklch(0.19 0.038 175.8 / 0.4), oklch(0 0 0 / 0.6));
+    --depth-fill: 0 3px 0 light-dark(oklch(0.19 0.038 175.8 / 0.4), oklch(0 0 0 / 0.6));
+    --depth-surface: 0 3px 0 light-dark(oklch(0.19 0.038 175.8 / 0.4), oklch(0 0 0 / 0.6));
+    --depth-overlay: 0 6px 0 light-dark(oklch(0.19 0.038 175.8 / 0.4), oklch(0 0 0 / 0.6));
+    --press-shift: 3px;
+    --canvas:
+      linear-gradient(
+        light-dark(oklch(0.19 0.038 175.8 / 0.085), oklch(0.951 0.011 175.8 / 0.075)) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        90deg,
+        light-dark(oklch(0.19 0.038 175.8 / 0.085), oklch(0.951 0.011 175.8 / 0.075)) 1px,
+        transparent 1px
+      );
+    --canvas-size: 26px 26px;
+    --card-header: oklch(0.2 0.035 175.8);
+    --card-header-foreground: oklch(0.951 0.011 175.8);
+    --card-header-scheme: dark;
+    --card-header-pad: 0.625rem;
+
+    /* Shape */
+    --control-radius: 0.27rem;
+    --surface-radius: 0.48rem;
+    --border-width: 1.5px;
+
+    /* Type */
+    --font-body: 'Special Gothic', 'Arial Narrow', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Special Gothic', 'Arial Narrow', ui-sans-serif, system-ui, sans-serif;
+    --font-code: 'Commit Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --display-weight: 640;
+    --display-stretch: 76%;
+    --display-tracking: -0.012em;
+    --display-leading: 1;
+    --size-display: clamp(3.2558rem, 2.2548rem + 4.449vw, 5.814rem);
+    --size-title: clamp(2.2526rem, 1.9743rem + 1.237vw, 2.964rem);
+    --size-heading: 1.653rem;
+    --size-subheading: 1.2682rem;
+    --size-figure: 2.451rem;
+
+    /* Room and motion */
+    --spacing: 0.25rem;
+    --control-height: 2.25rem;
+    --ui-text: 0.875rem;
+    --duration-fast: 62ms;
+    --duration-base: 120ms;
+    --duration-slow: 216ms;
+    --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --enter-shift: 0.3rem;
+    --enter-scale: 1;
+    --enter-gap: 23ms;
+  }
+}

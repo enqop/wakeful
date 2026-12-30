@@ -20,6 +20,19 @@ jobs:
       - run: npm test
       - run: npx --yes prettier@3 --check .
         if: matrix.node == 22
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run types
+      - run: npm run design
+      - run: npm run build
   # The files that the lessons are about are real. This keeps them that way.
   shop:
     runs-on: ubuntu-latest

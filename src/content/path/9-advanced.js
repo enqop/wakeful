@@ -697,8 +697,11 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
     own: {
       needs: 'Node.js, and this repository.',
       cmds: [
-        ['node bin/potoo.mjs lab retries', 'The same with real programs on your computer: with and without a budget.'],
-        ['node bin/potoo.mjs lab knee', 'And the curve from the lesson before this one, measured.'],
+        [
+          'node bin/outagemedic.mjs lab retries',
+          'The same with real programs on your computer: with and without a budget.',
+        ],
+        ['node bin/outagemedic.mjs lab knee', 'And the curve from the lesson before this one, measured.'],
       ],
     },
     more: [

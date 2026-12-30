@@ -9,11 +9,16 @@ Three things are especially welcome:
 ## Running it
 
 ```sh
-npm start       # http://127.0.0.1:4173
-npm test        # about ten seconds
+npm test          # about ten seconds, needs nothing installed
+
+npm install       # for the site
+npm run dev       # shows changes as you make them
+npm start         # builds it and opens it on http://127.0.0.1:4173
+npm run types     # TypeScript
+npm run design    # the rules of the design system
 ```
 
-Node 20 or newer. There is nothing to install: no dependencies and no build step. What you edit is what runs, in the browser, in the terminal and in the tests. `npx prettier@3 --write .` formats it.
+The simulator, the content, the command line and the tests run on Node 20 or newer as they are, without dependencies. Building the site takes Node 22. `npx prettier@3 --write .` formats it.
 
 ## How the pieces fit
 
@@ -21,7 +26,11 @@ Node 20 or newer. There is nothing to install: no dependencies and no build step
 src/engine    the simulated system. Knows nothing about lessons, pages or terminals
 src/shell     turns the world into what kubectl, git, aws and the others would print
 src/content   the path and its lessons, experiments, incidents, and the logic around them (judging, replaying, the logbook)
-src/ui        the site
+src/ui        the site, in React
+  pages       one file per page
+  kit         what several pages share. design.ts is the only door to the design system
+  draw        the live board, the charts, the pictures and the terminal. Plain DOM, no React
+  styles      the theme and the drawings
 src/cli       the command line
 shop          the small real shop whose files the lessons are about
 labs          the same ideas with real processes
@@ -33,6 +42,10 @@ Three rules hold it together:
 1. **The same input gives the same world.** The engine has no clock and no `Math.random`; noise comes from `noise(seed, name, t)`. That is what makes "what if I had not done that?" a fair question, and what lets the terminal look into the browser's incident.
 2. **Every change goes through an action** in `src/engine/index.js`, whoever makes it.
 3. **Every claim is checked.** Lessons are written from the numbers of the run (`tell`), and `expect` says what must be true for the text to make sense. If a test fails after you changed the engine, one of the two is wrong. Find out which. Loosening the check is not an answer.
+
+## Changing how it looks
+
+Buttons, switches, tabs, tables and everything else that is not a drawing come from [Enqop UI](https://github.com/enqop/ui). Look there first (`npx enqop-ui docs`), use its colours by name, and write your own CSS last. What is ours is the theme in `src/ui/styles/mimic.css` and the drawings. Try a change at 390 pixels and with the keyboard, in light and in dark.
 
 ## Adding or changing a lesson
 
@@ -63,8 +76,8 @@ Give it to somebody who has never met the tool and watch without helping. Where 
 Build it as JSON first, following [docs/scenarios.md](docs/scenarios.md), or with `/forge-incident` in Claude Code.
 
 ```sh
-node bin/potoo.mjs check my-incident.json     # fair?
-node bin/potoo.mjs page my-incident.json      # any good?
+node bin/outagemedic.mjs check my-incident.json     # fair?
+node bin/outagemedic.mjs page my-incident.json      # any good?
 ```
 
 Watch somebody play it who does not know the answer. That tells you more than anything else. Then move it to `src/content/incidents.js`, where the tests check it in the same way, and give it a stage in `src/content/path.js`.

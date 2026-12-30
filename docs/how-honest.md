@@ -12,7 +12,7 @@ It is a model. A model is a list of things somebody decided to leave out, so her
 
 Real processes on one machine, and the same situation in the simulator. The measurements are in [`labs/measured.json`](../labs/measured.json) and [`labs/front-door/measured.json`](../labs/front-door/measured.json), and `npm test` fails if the simulator drifts away from them. You can measure again yourself: [`labs/`](../labs).
 
-| | Real | Potoo |
+| | Real | OutageMedic |
 |---|---|---|
 | Waiting for a free worker, server 70% busy | 1.4 ms | 1.2 ms |
 | The same at 88% | 5.6 ms | 6.6 ms |

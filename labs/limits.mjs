@@ -67,7 +67,7 @@ const mineB = await predict(
   'Another program slowly fills its memory. Its container may use 100 MB. What does its log say when that runs out?',
   B,
 );
-const name = `potoo-oom-${process.pid}`;
+const name = `outagemedic-oom-${process.pid}`;
 const eat = `const keep=[];process.on('exit',()=>console.log('bye'));process.on('SIGTERM',()=>{console.log('asked to stop');process.exit()});setInterval(()=>{keep.push(Buffer.alloc(8e6,1));console.log('holding '+keep.length*8+' MB')},120)`;
 await docker('run', '--name', name, '--memory=100m', '--memory-swap=100m', IMAGE, 'node', '-e', eat);
 const log = await docker('logs', name);

@@ -744,7 +744,7 @@ process.on('SIGTERM', () => {
     hands: {
       title: 'Your first five minutes on a server',
       intro:
-        'This terminal belongs to Nightjar, the made-up company in Potoo that sells concert tickets. Nothing you type can break anything real. Type the commands or press them.',
+        'This terminal belongs to Nightjar, the made-up company in OutageMedic that sells concert tickets. Nothing you type can break anything real. Type the commands or press them.',
       tasks: [
         {
           say: 'Which computers are there? The first column is the name.',

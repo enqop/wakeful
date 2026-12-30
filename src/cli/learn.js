@@ -16,7 +16,7 @@ import { bold, dim, green, json, red, say, words, wrap } from './say.js';
 
 const experiment = (id) => {
   const e = byId(id);
-  if (!e) throw new Error(`No experiment called "${id || ''}". See \`potoo list\`.`);
+  if (!e) throw new Error(`No experiment called "${id || ''}". See \`outagemedic list\`.`);
   return e;
 };
 const plain = (e, r, key) => slice(r.w, key, 0, e.secs);
@@ -82,14 +82,14 @@ export function list(o) {
   }
   if (mine.length) say('', bold('Your own incidents'));
   for (const i of mine) say(`  ${mark(done({ kind: 'call', id: i.id }))} page  ${i.id.padEnd(26)}${i.title}`);
-  say('', dim('Lessons have pictures, so they are best in the browser: potoo start'));
+  say('', dim('Lessons have pictures, so they are best in the browser: outagemedic start'));
 }
 
 /** A lesson in letters. The pictures are in the browser. */
 export function teach(o) {
   const b = files.book();
   const l = lesson(o._[1] || (b.here?.hash || '').replace('learn-', '') || LESSONS[0].id);
-  if (!l) throw new Error(`No lesson called "${o._[1]}". See \`potoo list\`.`);
+  if (!l) throw new Error(`No lesson called "${o._[1]}". See \`outagemedic list\`.`);
   const real = []
     .concat(l.bench || [])
     .map((x) => ({ file: x.file, about: x.lead, versions: x.rungs.map((r) => ({ name: r.name, why: r.why })) }));
@@ -122,7 +122,7 @@ export function teach(o) {
   say(
     words(`${l.explain.q} Say it aloud. Then compare: ${l.explain.points.join('; ')}.`),
     '',
-    dim(`With pictures: potoo start, then #learn-${l.id}`),
+    dim(`With pictures: outagemedic start, then #learn-${l.id}`),
   );
 }
 
@@ -166,7 +166,7 @@ export function show(o) {
       return json({
         ...q,
         predicted: false,
-        note: 'The outcome is withheld until there is a prediction: potoo try <id> --answer … --sure …',
+        note: 'The outcome is withheld until there is a prediction: outagemedic try <id> --answer … --sure …',
       });
     const r = perform(e);
     return json({
@@ -191,7 +191,7 @@ export function show(o) {
     return say(
       '',
       wrap(
-        `You have not predicted this one yet, so the outcome stays closed. \`potoo try ${e.id}\`${e.predict.type === 'draw' ? ', or draw it in the browser' : ''}.`,
+        `You have not predicted this one yet, so the outcome stays closed. \`outagemedic try ${e.id}\`${e.predict.type === 'draw' ? ', or draw it in the browser' : ''}.`,
       ),
     );
   answer(e, perform(e));
@@ -207,7 +207,7 @@ export async function attempt(o) {
     say(
       '',
       wrap(
-        `This one asks for a curve of "${p.label}", which is better drawn in the browser (potoo start, then #${e.id}). Here, say in your own words what it will do.`,
+        `This one asks for a curve of "${p.label}", which is better drawn in the browser (outagemedic start, then #${e.id}). Here, say in your own words what it will do.`,
       ),
     );
   if (v === undefined || sure === undefined) {
@@ -279,7 +279,7 @@ export function log(o) {
     });
   if (!f.length && !b.incidents.length && !taught.length)
     return say(
-      'Nothing here yet. Every prediction you make is written down, with how sure you were. Begin with: potoo learn',
+      'Nothing here yet. Every prediction you make is written down, with how sure you were. Begin with: outagemedic learn',
     );
   say(
     `${taught.length} of ${LESSONS.length} lessons. ${f.length} of ${EXPERIMENTS.length} experiments predicted, ${f.filter((p) => p.right).length} called correctly. ${new Set(b.incidents.filter((x) => x.healed).map((x) => x.id)).size} incidents closed.`,
@@ -335,7 +335,8 @@ export function sim(o) {
   const keys = String(o.keys || (e ? e.chart.keys.map(([k]) => k).join() : 'good,rps,user.p99,web.busy,db.util')).split(
     ',',
   );
-  for (const k of keys) if (!w.series[k]) throw new Error(`There is no "${k}". \`potoo sim\` lists what can be read.`);
+  for (const k of keys)
+    if (!w.series[k]) throw new Error(`There is no "${k}". \`outagemedic sim\` lists what can be read.`);
   const every = Number(o.every || Math.max(1, Math.round(secs / 20)));
   const rows = [];
   for (let t = 0; t < secs; t += every)
@@ -357,7 +358,7 @@ export function sim(o) {
 
 /** Is a new incident fair? Played to the end in every way it describes. */
 export function check(o) {
-  if (!o._[1]) throw new Error('Which file? For example: potoo check .potoo/incidents/mine.json');
+  if (!o._[1]) throw new Error('Which file? For example: outagemedic check .outagemedic/incidents/mine.json');
   const inc = files.find(o._[1]);
   if (!inc) throw new Error(`No incident called "${o._[1]}".`);
   const words1 = incomplete(inc);
@@ -367,7 +368,7 @@ export function check(o) {
     return say(
       green('Fair.'),
       wrap(
-        `It does not end by itself, the answer ends it, and none of the ${inc.wrong?.length || 0} tempting wrong moves do. Play it: potoo page ${o._[1]}`,
+        `It does not end by itself, the answer ends it, and none of the ${inc.wrong?.length || 0} tempting wrong moves do. Play it: outagemedic page ${o._[1]}`,
       ),
     );
   say(

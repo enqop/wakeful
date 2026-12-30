@@ -1,6 +1,6 @@
 # Four small "pods" behind real NGINX and real Traefik.
 #   docker compose up -d        then   node run.mjs
-name: potoo-front-door
+name: outagemedic-front-door
 x-pod: &pod
   image: node:22-alpine
   command: ['node', '/pod.mjs']
