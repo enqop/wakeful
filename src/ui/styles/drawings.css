@@ -10,23 +10,46 @@
   .bird .lid {
     transform-box: fill-box;
     transform-origin: 50% 0;
-    transition: transform 0.35s;
-  }
-  .bird[data-mood='calm'] .lid {
-    transform: scaleY(0.72);
-  }
-  .bird[data-mood='watch'] .lid {
-    transform: scaleY(0.34);
-  }
-  .bird[data-mood='page'] .lid {
     transform: scaleY(0);
   }
   .bird .pupil,
   .bird .iris {
     transition: r 0.3s;
   }
+  .bird[data-mood='watch'] .pupil {
+    r: 7.2px;
+  }
   .bird[data-mood='page'] .pupil {
-    r: 3.4px;
+    r: 4.2px;
+  }
+  .bird .glint {
+    transition: transform 0.3s;
+  }
+  .bird[data-mood='page'] .glint {
+    transform-box: fill-box;
+    transform-origin: 0 100%;
+    transform: translate(-1px, 1px) scale(0.6);
+  }
+  .bird[data-mood='page'] .glint:nth-of-type(5) {
+    transform: scale(0);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bird .lid {
+      animation: blink 6.5s infinite;
+    }
+    .bird[data-mood='page'] .lid {
+      animation: none;
+    }
+  }
+  @keyframes blink {
+    0%,
+    96%,
+    100% {
+      transform: scaleY(0);
+    }
+    98% {
+      transform: scaleY(1);
+    }
   }
   /* --- buttons -------------------------------------------------------------- */
 
@@ -2213,7 +2236,7 @@
     stroke-dasharray: 6 5;
   }
   .bird .lamp {
-    fill: #5d6b64;
+    fill: #8b9491;
     transition: fill 0.3s;
   }
   .bird[data-mood='watch'] .lamp {
