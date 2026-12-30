@@ -6,27 +6,59 @@
 name: potoo-gateway
 x-pod: &pod
   image: node:22-alpine
-  command: ["node", "/pod.mjs"]
-  volumes: ["../pod.mjs:/pod.mjs:ro"]
+  command: ['node', '/pod.mjs']
+  volumes: ['../pod.mjs:/pod.mjs:ro']
 networks:
   default: { ipam: { config: [{ subnet: 172.29.80.0/24 }] } }
 volumes: { kube: {} }
 services:
-  pod-1: { <<: *pod, environment: { NAME: catalog-1 },      ports: ["127.0.0.1:9301:8081"], networks: { default: { ipv4_address: 172.29.80.11 } } }
-  pod-2: { <<: *pod, environment: { NAME: catalog-2 },      ports: ["127.0.0.1:9302:8081"], networks: { default: { ipv4_address: 172.29.80.12 } } }
-  pod-3: { <<: *pod, environment: { NAME: catalog-3 },      ports: ["127.0.0.1:9303:8081"], networks: { default: { ipv4_address: 172.29.80.13 } } }
-  pod-4: { <<: *pod, environment: { NAME: catalog-next-1 }, ports: ["127.0.0.1:9304:8081"], networks: { default: { ipv4_address: 172.29.80.14 } } }
+  pod-1:
+    {
+      <<: *pod,
+      environment: { NAME: catalog-1 },
+      ports: ['127.0.0.1:9301:8081'],
+      networks: { default: { ipv4_address: 172.29.80.11 } },
+    }
+  pod-2:
+    {
+      <<: *pod,
+      environment: { NAME: catalog-2 },
+      ports: ['127.0.0.1:9302:8081'],
+      networks: { default: { ipv4_address: 172.29.80.12 } },
+    }
+  pod-3:
+    {
+      <<: *pod,
+      environment: { NAME: catalog-3 },
+      ports: ['127.0.0.1:9303:8081'],
+      networks: { default: { ipv4_address: 172.29.80.13 } },
+    }
+  pod-4:
+    {
+      <<: *pod,
+      environment: { NAME: catalog-next-1 },
+      ports: ['127.0.0.1:9304:8081'],
+      networks: { default: { ipv4_address: 172.29.80.14 } },
+    }
   kube:
     image: rancher/k3s:v1.34.1-k3s1
-    command: ["server", "--disable-agent", "--disable=traefik,servicelb,metrics-server,coredns,local-storage", "--disable-cloud-controller", "--disable-network-policy", "--write-kubeconfig-mode=644"]
-    volumes: ["kube:/etc/rancher/k3s", "./:/manifests:ro"]
-    ports: ["127.0.0.1:9380:80"]
-    healthcheck: { test: ["CMD", "kubectl", "get", "ns", "default"], interval: 2s, retries: 40 }
+    command:
+      [
+        'server',
+        '--disable-agent',
+        '--disable=traefik,servicelb,metrics-server,coredns,local-storage',
+        '--disable-cloud-controller',
+        '--disable-network-policy',
+        '--write-kubeconfig-mode=644',
+      ]
+    volumes: ['kube:/etc/rancher/k3s', './:/manifests:ro']
+    ports: ['127.0.0.1:9380:80']
+    healthcheck: { test: ['CMD', 'kubectl', 'get', 'ns', 'default'], interval: 2s, retries: 40 }
   traefik:
     image: traefik:v3.8
     network_mode: service:kube # so that the API server is at 127.0.0.1, as the kubeconfig says
     environment: { KUBECONFIG: /kube/k3s.yaml }
-    command: ["--entrypoints.web.address=:80", "--providers.kubernetesgateway", "--accesslog", "--log.level=INFO"]
-    volumes: ["kube:/kube:ro"]
+    command: ['--entrypoints.web.address=:80', '--providers.kubernetesgateway', '--accesslog', '--log.level=INFO']
+    volumes: ['kube:/kube:ro']
     depends_on: { kube: { condition: service_healthy } }
     restart: on-failure

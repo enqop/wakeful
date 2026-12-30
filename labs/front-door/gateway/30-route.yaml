@@ -7,5 +7,5 @@ spec:
   rules:
     - matches: [{ path: { type: PathPrefix, value: /events } }]
       backendRefs:
-        - { name: catalog,      port: 80, weight: 90 }
+        - { name: catalog, port: 80, weight: 90 }
         - { name: catalog-next, port: 80, weight: 10 }

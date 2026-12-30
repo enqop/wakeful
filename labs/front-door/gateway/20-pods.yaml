@@ -11,9 +11,9 @@ metadata: { name: catalog-1, namespace: tickets, labels: { kubernetes.io/service
 addressType: IPv4
 ports: [{ port: 8080, protocol: TCP }]
 endpoints:
-  - { addresses: ["172.29.80.11"], conditions: { ready: true } }
-  - { addresses: ["172.29.80.12"], conditions: { ready: true } }
-  - { addresses: ["172.29.80.13"], conditions: { ready: true } }
+  - { addresses: ['172.29.80.11'], conditions: { ready: true } }
+  - { addresses: ['172.29.80.12'], conditions: { ready: true } }
+  - { addresses: ['172.29.80.13'], conditions: { ready: true } }
 ---
 apiVersion: v1
 kind: Service
@@ -25,4 +25,4 @@ kind: EndpointSlice
 metadata: { name: catalog-next-1, namespace: tickets, labels: { kubernetes.io/service-name: catalog-next } }
 addressType: IPv4
 ports: [{ port: 8080, protocol: TCP }]
-endpoints: [{ addresses: ["172.29.80.14"], conditions: { ready: true } }]
+endpoints: [{ addresses: ['172.29.80.14'], conditions: { ready: true } }]

@@ -45,20 +45,29 @@ export const RELEASES = {
 };
 
 const app = (o) => ({
-  image: '', replicas: 2,
-  cpuRequest: 500, cpuLimit: 1000, // millicores
-  memRequest: 256, memLimit: 512, // MiB
+  image: '',
+  replicas: 2,
+  cpuRequest: 500,
+  cpuLimit: 1000, // millicores
+  memRequest: 256,
+  memLimit: 512, // MiB
   workers: 32, // requests one pod works on at once
   queueMax: 100, // requests one pod lets wait
   pool: 0, // database connections one pod keeps open
   timeout: 2000, // ms before giving up on a dependency
-  retries: 1, backoff: false, retryBudget: 0, // budget: max extra load from retries, as % of first tries
+  retries: 1,
+  backoff: false,
+  retryBudget: 0, // budget: max extra load from retries, as % of first tries
   breaker: false,
   readiness: 'self', // none | self | deep
   liveness: 'self', // none | self | shared | deep
   startup: 12, // seconds from container start to able to serve
-  hpaMin: 0, hpaMax: 0, hpaTarget: 70, // hpaMax 0 means no autoscaler
-  canary: false, spread: true, logLevel: 'info',
+  hpaMin: 0,
+  hpaMax: 0,
+  hpaTarget: 70, // hpaMax 0 means no autoscaler
+  canary: false,
+  spread: true,
+  logLevel: 'info',
   preStop: 0, // seconds a pod keeps answering after it was told to stop
   grpc: false, // web only: keep one connection to catalog and send everything down it
   pinReplicas: false, // the chart writes `replicas` even when an autoscaler owns it
@@ -85,44 +94,116 @@ export const defaultInfra = () => ({
 
 /** Changing one of these replaces pods. Changing the others does not. */
 export const TEMPLATE_KEYS = [
-  'image', 'cpuRequest', 'cpuLimit', 'memRequest', 'memLimit', 'workers', 'queueMax', 'pool', 'timeout', 'retries',
-  'backoff', 'retryBudget', 'breaker', 'readiness', 'liveness', 'startup', 'logLevel', 'spread', 'preStop', 'grpc',
+  'image',
+  'cpuRequest',
+  'cpuLimit',
+  'memRequest',
+  'memLimit',
+  'workers',
+  'queueMax',
+  'pool',
+  'timeout',
+  'retries',
+  'backoff',
+  'retryBudget',
+  'breaker',
+  'readiness',
+  'liveness',
+  'startup',
+  'logLevel',
+  'spread',
+  'preStop',
+  'grpc',
 ];
 
 const flow = () => ({
-  arr: 0, first: 0, done: 0, ok: 0, q: 0, conc: 0, busy: 0, util: 0, thr: 0, cpu: 0, mu: 0,
-  rej: 0, err: 0, dead: 0, p50: 5, p99: 12, mean: 6, by: {}, fail: 0,
+  arr: 0,
+  first: 0,
+  done: 0,
+  ok: 0,
+  q: 0,
+  conc: 0,
+  busy: 0,
+  util: 0,
+  thr: 0,
+  cpu: 0,
+  mu: 0,
+  rej: 0,
+  err: 0,
+  dead: 0,
+  p50: 5,
+  p99: 12,
+  mean: 6,
+  by: {},
+  fail: 0,
 });
 
 export function createWorld({ seed = 7, warm = 90 } = {}) {
   const w = {
-    seed, t: -warm, warm, uid: 0,
+    seed,
+    t: -warm,
+    warm,
+    uid: 0,
     users: { rps: 300, checkoutShare: 0.1, retries: 0, timeout: 8000, surges: [], paths: null },
     edge: { shed: 0, assets: 450 },
     dns: { ttl: 60, movedAt: null, stale: 0 },
     cert: { expiresAt: 61 * 86400, renewing: null, solverOk: true },
     flags: { coalesce: false, payLater: false },
-    git: { head: null, commits: [], work: { apps: defaultValues(), infra: defaultInfra(), door: null }, staged: [], unpushed: 0 },
+    git: {
+      head: null,
+      commits: [],
+      work: { apps: defaultValues(), infra: defaultInfra(), door: null },
+      staged: [],
+      unpushed: 0,
+    },
     live: defaultValues(),
-    argo: {}, rollout: {}, pods: [], nodes: [],
-    aws: { ...defaultInfra() }, tfOps: [], trail: [], lostAz: null,
-    db: { maxConn: 200, slow: 1, pooler: false, lock: null, diskPct: 41, downUntil: -1e9, conns: 0, active: 0, heavy: null },
-    gw: null, services: {}, // the gateway in the cluster, if there is one, and the Services besides our own
+    argo: {},
+    rollout: {},
+    pods: [],
+    nodes: [],
+    aws: { ...defaultInfra() },
+    tfOps: [],
+    trail: [],
+    lostAz: null,
+    db: {
+      maxConn: 200,
+      slow: 1,
+      pooler: false,
+      lock: null,
+      diskPct: 41,
+      downUntil: -1e9,
+      conns: 0,
+      active: 0,
+      heavy: null,
+    },
+    gw: null,
+    services: {}, // the gateway in the cluster, if there is one, and the Services besides our own
     redis: { warm: 1, max: 0.92, up: true, hit: 0.92 },
     pay: { p50: 180, p99: 420, err: 0.001, limit: 0, slow: 1, down: false, over: 0 },
     queue: { depth: 0, age: 0, poison: [], dlq: 0, sent: 0 },
     coredns: { ndots: 5, qps: 0, up: true },
-    flow: Object.fromEntries(['web', 'catalog', 'checkout', 'worker', 'redis', 'db', 'pay', 'queue'].map((k) => [k, flow()])),
+    flow: Object.fromEntries(
+      ['web', 'catalog', 'checkout', 'worker', 'redis', 'db', 'pay', 'queue'].map((k) => [k, flow()]),
+    ),
     edges: {},
     user: { rps: 0, good: 1, p50: 40, p99: 120, browse: 1, buy: 1, reached: 1, why: {} },
     slo: { target: 0.999, latency: 1000, budget: 0.001 * 30 * 86400, spent: 0.22 * 0.001 * 30 * 86400, spentHere: 0 },
-    alerts: {}, events: [], done: [],
+    alerts: {},
+    events: [],
+    done: [],
     series: { t0: -warm },
     bad: [],
   };
   for (const a of APPS) {
     w.argo[a] = { auto: true, selfHeal: true, synced: 0, target: 0, syncAt: null, checkedAt: 0 };
-    w.rollout[a] = { rev: 1, history: [{ rev: 1, t: -86400 * 3, spec: { ...w.live[a] } }], canary: null, lowUtilSince: null, hpaAt: 0, recs: [] };
+    w.rollout[a] = {
+      rev: 1,
+      history: [{ rev: 1, t: -86400 * 3, spec: { ...w.live[a] } }],
+      canary: null,
+      lowUtilSince: null,
+      hpaAt: 0,
+      recs: [],
+    };
   }
   commit(w, 'ravi', 'Weekly dependency bump', -86400 * 3 - 4000, []);
   AZS.forEach((az, i) => addNode(w, az, -86400 * (11 - i * 3)));
@@ -138,8 +219,15 @@ export function sha(w, name) {
 /** Record a commit of the current working copy. It reaches the cluster only once pushed. */
 export function commit(w, author, msg, t = w.t, files = w.git.staged) {
   const c = {
-    n: w.git.commits.length, sha: sha(w, `${msg}/${w.git.commits.length}`), author, msg, t, files,
-    apps: structuredClone(w.git.work.apps), infra: { ...w.git.work.infra }, door: w.git.work.door && { ...w.git.work.door },
+    n: w.git.commits.length,
+    sha: sha(w, `${msg}/${w.git.commits.length}`),
+    author,
+    msg,
+    t,
+    files,
+    apps: structuredClone(w.git.work.apps),
+    infra: { ...w.git.work.infra },
+    door: w.git.work.door && { ...w.git.work.door },
   };
   w.git.commits.push(c);
   w.git.staged = [];
@@ -149,9 +237,18 @@ export function commit(w, author, msg, t = w.t, files = w.git.staged) {
 export function addNode(w, az, born = w.t) {
   const id = ++w.uid;
   const n = {
-    id, az, name: `ip-10-0-${AZS.indexOf(az) + 1}-${20 + Math.floor(noise(w.seed, 'node', id) * 200)}`,
-    born, ready: born < 0, deadAt: null, notReady: false, cordoned: false, disk: 38 + noise(w.seed, 'disk', id) * 8,
-    pressure: false, cpu: 0, stress: 0,
+    id,
+    az,
+    name: `ip-10-0-${AZS.indexOf(az) + 1}-${20 + Math.floor(noise(w.seed, 'node', id) * 200)}`,
+    born,
+    ready: born < 0,
+    deadAt: null,
+    notReady: false,
+    cordoned: false,
+    disk: 38 + noise(w.seed, 'disk', id) * 8,
+    pressure: false,
+    cpu: 0,
+    stress: 0,
   };
   w.nodes.push(n);
   return n;
@@ -159,7 +256,11 @@ export function addNode(w, az, born = w.t) {
 
 export function note(w, kind, reason, obj, msg) {
   const last = w.events[w.events.length - 1];
-  if (last && last.reason === reason && last.obj === obj && w.t - last.t < 20) { last.n++; last.t = w.t; return; }
+  if (last && last.reason === reason && last.obj === obj && w.t - last.t < 20) {
+    last.n++;
+    last.t = w.t;
+    return;
+  }
   w.events.push({ t: w.t, kind, reason, obj, msg, n: 1 });
   if (w.events.length > 500) w.events.shift();
 }

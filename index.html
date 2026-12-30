@@ -1,20 +1,50 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Potoo</title>
-<meta name="claude:search" content="Potoo is an interactive simulator for learning site reliability engineering. A small ticket shop runs live on a control-room wall: pods, a database, a cache, machines and pipes that swell and turn red when something breaks. You predict what will happen, run it, and take on-call incidents through a working terminal. Also: SRE course, DevOps playground, chaos engineering game, incident response trainer.">
-<meta name="description" content="Learn site reliability engineering on a production system you are allowed to break. It runs in your browser.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#12231d">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236d5b4a'/%3E%3Cg stroke='%232a211a' stroke-width='3'%3E%3Ccircle cx='19' cy='27' r='13' fill='%23f4c430'/%3E%3Ccircle cx='45' cy='27' r='13' fill='%23f4c430'/%3E%3C/g%3E%3Ccircle cx='19' cy='27' r='6' fill='%2317110c'/%3E%3Ccircle cx='45' cy='27' r='6' fill='%2317110c'/%3E%3Cpath d='M12 46q20 10 40 0' fill='none' stroke='%232a211a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/potoo.css">
-</head>
-<body>
-<a class="sr skip" href="#main-content" onclick="document.querySelector('main').focus();return false">Skip to content</a>
-<header class="top"><a class="brand" href="#home">Potoo</a><nav aria-label="Main"></nav></header>
-<main id="main-content" tabindex="-1"><section class="wall wrap"><h1>A production system you are allowed to break</h1><p>Potoo simulates a small company in your browser. It needs JavaScript, and nothing else: no account, no server, no installation.</p></section></main>
-<footer class="foot wrap"><span>Potoo. Nightjar and everyone who works there are made up.</span><span>Open source, MIT.</span></footer>
-<script type="module" src="src/ui/app.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <title>Potoo</title>
+    <meta
+      name="claude:search"
+      content="Potoo is an interactive simulator for learning site reliability engineering. A small ticket shop runs live on a control-room wall: pods, a database, a cache, machines and pipes that swell and turn red when something breaks. You predict what will happen, run it, and take on-call incidents through a working terminal. Also: SRE course, DevOps playground, chaos engineering game, incident response trainer."
+    />
+    <meta
+      name="description"
+      content="Learn site reliability engineering on a production system you are allowed to break. It runs in your browser."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#12231d" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236d5b4a'/%3E%3Cg stroke='%232a211a' stroke-width='3'%3E%3Ccircle cx='19' cy='27' r='13' fill='%23f4c430'/%3E%3Ccircle cx='45' cy='27' r='13' fill='%23f4c430'/%3E%3C/g%3E%3Ccircle cx='19' cy='27' r='6' fill='%2317110c'/%3E%3Ccircle cx='45' cy='27' r='6' fill='%2317110c'/%3E%3Cpath d='M12 46q20 10 40 0' fill='none' stroke='%232a211a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="css/potoo.css" />
+  </head>
+  <body>
+    <a
+      class="sr skip"
+      href="#main-content"
+      onclick="
+        document.querySelector('main').focus();
+        return false;
+      "
+      >Skip to content</a
+    >
+    <header class="top">
+      <a class="brand" href="#home">Potoo</a>
+      <nav aria-label="Main"></nav>
+    </header>
+    <main id="main-content" tabindex="-1">
+      <section class="wall wrap">
+        <h1>A production system you are allowed to break</h1>
+        <p>
+          Potoo simulates a small company in your browser. It needs JavaScript, and nothing else: no account, no server,
+          no installation.
+        </p>
+      </section>
+    </main>
+    <footer class="foot wrap">
+      <span>Potoo. Nightjar and everyone who works there are made up.</span><span>Open source, MIT.</span>
+    </footer>
+    <script type="module" src="src/ui/app.js"></script>
+  </body>
 </html>

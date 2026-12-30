@@ -15,7 +15,10 @@ test('a quiet system is healthy and stays healthy for an hour', () => {
   const w = run({}, [], 3600);
   assert.ok(Math.min(...slice(w, 'good', 0, 3600)) > 0.999);
   assert.equal(Object.values(w.alerts).filter((a) => a.firing !== null).length, 0);
-  assert.equal(w.pods.reduce((s, p) => s + p.restarts, 0), 0);
+  assert.equal(
+    w.pods.reduce((s, p) => s + p.restarts, 0),
+    0,
+  );
 });
 
 test('the same scenario always gives the same world', () => {
@@ -40,9 +43,13 @@ test('two timelines share the same weather until something different is done', (
 
 test('the world survives a trip through JSON', () => {
   const scn = { events: [at(20, { do: 'heavy', cores: 1.5 })] };
-  const w = start(scn); while (w.t < 60) tick(w, scn);
+  const w = start(scn);
+  while (w.t < 60) tick(w, scn);
   const copy = JSON.parse(JSON.stringify(w));
-  while (w.t < 120) { tick(w, scn); tick(copy, scn); }
+  while (w.t < 120) {
+    tick(w, scn);
+    tick(copy, scn);
+  }
   assert.deepEqual(slice(copy, 'good', 0, 120), slice(w, 'good', 0, 120));
 });
 
@@ -75,7 +82,8 @@ test('Little’s law: requests inside = arrival rate x time inside', () => {
 
 test('nothing is lost: what arrives is answered, refused or still waiting', () => {
   const scn = { events: [at(0, { do: 'surge', x: 5, ramp: 60 })] };
-  const w = start(scn); let before = 0;
+  const w = start(scn);
+  let before = 0;
   while (w.t < 200) {
     tick(w, scn);
     for (const a of ['web', 'catalog', 'checkout']) {
@@ -91,7 +99,9 @@ test('nothing is lost: what arrives is answered, refused or still waiting', () =
 
 test('Kubernetes takes 50 s to notice a dead machine and 5 more minutes to move its pods', () => {
   const scn = { events: [at(10, { do: 'killNode' })] };
-  const w = start(scn); let notReady = null; let evicted = null;
+  const w = start(scn);
+  let notReady = null;
+  let evicted = null;
   while (w.t < 500) {
     tick(w, scn);
     if (notReady === null && w.nodes.some((n) => n.notReady)) notReady = w.t - 1;
@@ -103,20 +113,32 @@ test('Kubernetes takes 50 s to notice a dead machine and 5 more minutes to move 
 
 test('a rolling update never drops below 75% of the pods', () => {
   const scn = { events: [at(5, { do: 'restart', app: 'web' })] };
-  const w = start(scn); let low = 99;
-  while (w.t < 120) { tick(w, scn); low = Math.min(low, podsOf(w, 'web').filter((p) => p.ready).length); }
+  const w = start(scn);
+  let low = 99;
+  while (w.t < 120) {
+    tick(w, scn);
+    low = Math.min(low, podsOf(w, 'web').filter((p) => p.ready).length);
+  }
   assert.ok(low >= 5, `${low} of 6`); // floor(6 * 0.25) = 1 may be missing
   assert.equal(new Set(podsOf(w, 'web').map((p) => p.rev)).size, 1);
 });
 
 test('Argo CD undoes a manual change within 10 seconds, unless auto-sync is off', () => {
-  const by = (setup) => run({ setup, events: [at(10, { do: 'set', app: 'web', patch: { replicas: 9 } })] }, [], 30).live.web.replicas;
+  const by = (setup) =>
+    run({ setup, events: [at(10, { do: 'set', app: 'web', patch: { replicas: 9 } })] }, [], 30).live.web.replicas;
   assert.equal(by([]), 6);
   assert.equal(by([{ do: 'argo', app: 'web', op: 'off' }]), 9);
 });
 
 test('Terraform puts back what was changed by hand', () => {
-  const w = run({ setup: [{ do: 'aws', key: 'node_count', val: 4 }], events: [at(20, { do: 'merge', author: 'x', msg: 'ttl', infra: { dns_ttl: 30 }, apply: true })] }, [], 60);
+  const w = run(
+    {
+      setup: [{ do: 'aws', key: 'node_count', val: 4 }],
+      events: [at(20, { do: 'merge', author: 'x', msg: 'ttl', infra: { dns_ttl: 30 }, apply: true })],
+    },
+    [],
+    60,
+  );
   assert.equal(w.aws.dns_ttl, 30);
   assert.equal(w.aws.node_count, 3);
 });
@@ -126,14 +148,27 @@ test('Terraform puts back what was changed by hand', () => {
 // how long the trigger lasts and how much load there is.
 const storm = ({ dur = 30, rps = 300, retries = 3, budget = 0 }) => {
   const app = { retries, retryBudget: budget };
-  const w = run({ setup: [cfg({ web: app, catalog: app, checkout: { ...app, retries: Math.min(2, retries) } }), set('redis.max', 0.86), { do: 'users', rps }], events: [at(20, set('db.slow', 2)), at(20 + dur, set('db.slow', 1))] }, [], 400);
+  const w = run(
+    {
+      setup: [
+        cfg({ web: app, catalog: app, checkout: { ...app, retries: Math.min(2, retries) } }),
+        set('redis.max', 0.86),
+        { do: 'users', rps },
+      ],
+      events: [at(20, set('db.slow', 2)), at(20 + dur, set('db.slow', 1))],
+    },
+    [],
+    400,
+  );
   return mean(slice(w, 'buy', 350, 400));
 };
 test('a long trigger leaves the system stuck, a short one does not', () => {
   assert.ok(storm({ dur: 30 }) < 0.1, 'stuck');
   assert.ok(storm({ dur: 6 }) > 0.98, 'recovered');
 });
-test('with 30% less load the same trigger is survived', () => { assert.ok(storm({ rps: 210 }) > 0.98); });
+test('with 30% less load the same trigger is survived', () => {
+  assert.ok(storm({ rps: 210 }) > 0.98);
+});
 test('without retries, or with a retry budget, it is survived', () => {
   assert.ok(storm({ retries: 0 }) > 0.98);
   assert.ok(storm({ budget: 10 }) > 0.98);
