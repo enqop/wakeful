@@ -5,7 +5,7 @@
 
 # Potoo
 
-A production system you are allowed to break, for learning site reliability engineering.
+Learn how real systems work, from "what is a server?" to being on call, on a production system you are allowed to break.
 
 Nightjar sells concert tickets. It has four services on Kubernetes, a database, a cache, a queue and a payment company it depends on, with Git, Argo CD and Terraform behind it. All of it runs in one browser tab, one second at a time. Nothing is scripted. Fill a queue and it overflows. Add retries and they pile up. Break one thing and watch it reach the others.
 
@@ -15,27 +15,43 @@ cd potoo
 npm start            # Node 20 or newer. Nothing to install, no account, no key, no cloud.
 ```
 
+## Start from zero
+
+![The lesson about Kubernetes: a short explanation, three computers with running copies, and buttons to crash one](docs/img/lesson.png)
+
+You need no experience. One path leads through 30 short lessons in 11 stages. Every lesson starts with a problem somebody really has, and only then names the tool that solves it.
+
+| | | |
+|---|---|---|
+| 1 | **One computer** | What a website is. Linux, DNS, HTTP, databases |
+| 2 | **Containers** | Packing a program so that it runs the same everywhere. Docker |
+| 3 | **Many copies** | Running ten of them without losing sleep over any. Load balancing, Kubernetes |
+| 4 | **Many parts** | Programs that need each other. Services, caches, queues |
+| 5 | **The cloud** | Renting computers and describing them in files. AWS, Terraform |
+| 6 | **Change** | Most outages begin with an improvement. Git, CI/CD, Helm, Argo CD |
+| 7 | **Seeing** | Knowing what goes on inside. Prometheus, percentiles, logs, SLOs |
+| 8 | **On call** | It is broken and your phone rings. The first one is guided |
+| 9 | **The front door** | NGINX, Traefik and the Kubernetes Gateway API |
+| 10 | **Overload** | Failures that feed themselves, and how to break the circle |
+| 11 | **On your own** | Hard incidents, a real cluster, your own code |
+
+Already know a stage? Take its check and skip the lessons. A word you do not know has a thin line under it: press it. And **The map** in the menu shows how the 21 parts hang together, with four ways to walk through it.
+
+## Real files, and what happens when you change them
+
+![A Terraform file on the left, the system it builds on the right, and buttons that try to rob it](docs/img/file.png)
+
+A Dockerfile, a Kubernetes manifest, an NGINX configuration, a Terraform file, a pipeline, an alarm rule. You meet each in two or three versions: the shortest one that works, and then the one you could defend in production, with every added line marked. Press a line and it tells you what it is for. Change a value and the picture next to it reacts. Then break it on purpose, and find a mistake that somebody else left in one.
+
+They are not samples made up for a course. [`shop/`](shop) is a small ticket shop that runs, and the lessons quote its files. A test compares them. Each lesson ends with the commands for your own computer, and [its README](shop/README.md) leads from `npm start` to a cluster of your own, without an account or a bill.
+
 ## Say what will happen. Then run it.
 
 ![A curve is drawn by hand on chart paper, predicting that sales recover. Then the experiment runs, and they do not.](docs/img/predict.gif)
 
-Every one of the 35 experiments asks you to commit first: draw the curve, pick an answer, give a number, and say how sure you are. Then it runs, and you see how far off you were. Turn the knobs and run it again.
+Between the lessons there are 35 experiments. Each asks you to commit first: draw the curve, pick an answer, give a number, and say how sure you are. Then it runs, and you see how far off you were. Turn the knobs and run it again.
 
-| | |
-|---|---|
-| **One request** | DNS, TCP, security groups, by following a single visitor |
-| **One machine** | what Linux does when a container asks for more than it was given |
-| **The queue** | the one idea under most outages |
-| **The front door** | NGINX, Traefik and the Kubernetes Gateway API |
-| **The cluster** | probes, autoscaling, dead machines |
-| **The change** | Git, Argo CD, Helm, Terraform, canaries |
-| **Seeing** | percentiles, SLOs, burn rates, alerts worth waking up for |
-| **The spiral** | retries, budgets, caches, failures that outlive their cause |
-| **On call** | deciding well while it is still broken |
-
-They are not nine subjects. It is one system, and you meet it from nine sides. The logbook remembers what you predicted and how sure you were, shows you whether you know what you know, and brings questions back just as they start to fade.
-
-New to Docker, Kubernetes or AWS? **Start here** in the menu explains each tool in plain words, in ten short steps with something to press.
+The logbook remembers what you predicted and how sure you were, keeps what you explained in your own words, shows you whether you know what you know, and brings questions back just as they start to fade.
 
 ## Then your phone goes off
 
@@ -54,6 +70,8 @@ They are often compared as if you had to choose one of three. NGINX and Traefik 
 ## In your terminal
 
 ```sh
+node bin/potoo.mjs list                 # the path, and where you are on it
+node bin/potoo.mjs learn docker         # a lesson, as plain text
 node bin/potoo.mjs page                 # get paged, with a running clock
 node bin/potoo.mjs try three-tries      # an experiment
 node bin/potoo.mjs log                  # were you right when you were sure?
@@ -70,7 +88,7 @@ Open the repository in [Claude Code](https://code.claude.com/docs) and you have 
 | | |
 |---|---|
 | `/page-me` | runs an incident with you, and plays the rest of the company |
-| `/mentor` | reads your logbook and works on the thing you were surest about, and wrong |
+| `/mentor` | reads your logbook, picks up where you are, and works on what you were surest about, and wrong |
 | `/explain-back` | you teach it; it builds the case where your explanation breaks |
 | `/postmortem` | reviews your write-up the way a careful senior would |
 | `/in-my-code` | looks for the same failures in a repository of your own |
@@ -82,6 +100,7 @@ None of it is needed. Everything else works without an AI and without a network.
 
 ## Why it works like this
 
+- **The problem before the tool.** Every tool in this field is an answer. Without the question it is only a list of commands.
 - **Predicting first.** In physics lectures, students who watched a demonstration understood it hardly better than those who never saw it. Those who first had to predict the outcome did clearly better ([Crouch et al., 2004](https://doi.org/10.1119/1.1707018)).
 - **An AI that does not just answer.** Among almost a thousand students, a plain chatbot raised practice scores by 48% and lowered exam scores by 17% once it was taken away. A version that gave hints instead of answers largely avoided the harm ([Bastani et al., 2025](https://knowledge.wharton.upenn.edu/article/without-guardrails-generative-ai-can-harm-education/)).
 - **Failures that feed themselves.** Large outages often go on long after their trigger is gone ([Metastable Failures in the Wild](https://www.usenix.org/publications/loginonline/metastable-failures-wild)). You cannot see that in a command reference, and it is dangerous to try in production.
@@ -94,6 +113,6 @@ It will not teach your fingers a real cluster. For that, use a real one: [iximiu
 
 ## Taking part
 
-The best contributions are an incident that happened to you, and an experiment that proves the simulator wrong. [CONTRIBUTING.md](CONTRIBUTING.md) explains both. No build step, no dependencies, and every claim in every lesson is checked by `npm test`.
+The best contributions are a sentence that lost you, an incident that happened to you, and an experiment that proves the simulator wrong. [CONTRIBUTING.md](CONTRIBUTING.md) explains how. No build step, no dependencies, and every claim in every lesson is checked by `npm test`.
 
 A potoo is a bird that sits perfectly still all night with its eyes open. [MIT licence](LICENSE). The fonts have their own, in [`fonts/`](fonts).

@@ -18,78 +18,9 @@ const PROXY = { nginx: 'NGINX', traefik: 'Traefik' };
 const noBuying = { do: 'users', checkoutShare: 0 };
 const bigDb = { db_instance_class: 'db.r7g.2xlarge' };
 
-export const CHAPTERS = [
-  {
-    n: 1,
-    id: 'request',
-    title: 'One request',
-    line: 'DNS, TCP and the network, by following a single visitor.',
-    tools: 'dig, curl, nc, Route 53, security groups',
-  },
-  {
-    n: 2,
-    id: 'machine',
-    title: 'One machine',
-    line: 'What Linux does when a container asks for more than it was given.',
-    tools: 'cgroups, Docker, top, df, dmesg',
-  },
-  {
-    n: 3,
-    id: 'queue',
-    title: 'The queue',
-    line: 'The one idea under most outages: work arrives faster than it leaves.',
-    tools: 'Little’s law, saturation, connection pools',
-  },
-  {
-    n: 4,
-    id: 'door',
-    title: 'The front door',
-    line: 'Something stands between your visitors and your pods, and it makes decisions.',
-    tools: 'NGINX, Traefik, Gateway API, HTTPRoute, load balancing',
-    page: ['front-door', 'First: how these three fit together'],
-  },
-  {
-    n: 5,
-    id: 'cluster',
-    title: 'The cluster',
-    line: 'What Kubernetes notices, how long it takes, and what it gets wrong.',
-    tools: 'kubectl, probes, HPA, node failure',
-  },
-  {
-    n: 6,
-    id: 'change',
-    title: 'The change',
-    line: 'Most outages begin with someone improving something.',
-    tools: 'Git, Argo CD, Helm, Terraform, canaries',
-  },
-  {
-    n: 7,
-    id: 'seeing',
-    title: 'Seeing',
-    line: 'Which numbers tell you the truth, and which ones calm you down.',
-    tools: 'Prometheus, percentiles, SLOs, burn rate',
-  },
-  {
-    n: 8,
-    id: 'spiral',
-    title: 'The spiral',
-    line: 'Failures that feed themselves and outlive their cause.',
-    tools: 'retries, budgets, caches, circuit breakers',
-  },
-  {
-    n: 9,
-    id: 'oncall',
-    title: 'On call',
-    line: 'Deciding well while it is still broken.',
-    tools: 'capacity, error budgets, incident response',
-  },
-];
-
 export const EXPERIMENTS = [
-  // ---- 1. One request ------------------------------------------------------
   {
     id: 'slowest-one-percent',
-    ch: 1,
     title: 'What the slowest 1% are waiting for',
     secs: 120,
     focus: ['web', 'checkout', 'pay'],
@@ -133,7 +64,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'dns-move',
-    ch: 1,
     title: 'Moving house without telling everyone',
     secs: 600,
     focus: ['edge'],
@@ -168,7 +98,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'refused-or-silent',
-    ch: 1,
     title: 'Refused, or silence?',
     secs: 120,
     focus: ['checkout', 'db', 'web'],
@@ -225,7 +154,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'ten-questions',
-    ch: 1,
     title: 'How often do you ask for an address?',
     secs: 60,
     focus: ['checkout', 'pay'],
@@ -270,10 +198,8 @@ export const EXPERIMENTS = [
       Math.abs(avg(r.vs[0].span('dns.outside', 30, 60)) / avg(r.vs[0].span('pay.arr', 30, 60)) - 2) < 0.01,
   },
 
-  // ---- 2. One machine --------------------------------------------------------
   {
     id: 'half-busy',
-    ch: 2,
     title: 'Half busy, and already throttled',
     secs: 150,
     focus: ['catalog'],
@@ -327,7 +253,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'leak',
-    ch: 2,
     title: 'The heartbeat of a memory leak',
     secs: 900,
     focus: ['catalog'],
@@ -387,7 +312,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'moving-disk',
-    ch: 2,
     title: 'The disk that moved house',
     secs: 1500,
     focus: ['nodes', 'catalog'],
@@ -451,10 +375,8 @@ export const EXPERIMENTS = [
       }).length >= 2,
   },
 
-  // ---- 3. The queue ----------------------------------------------------------
   {
     id: 'knee',
-    ch: 3,
     title: 'The knee',
     secs: 300,
     focus: ['web'],
@@ -503,7 +425,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'slow-or-down',
-    ch: 3,
     title: 'Slow is worse than down',
     secs: 200,
     focus: ['pay', 'checkout', 'web'],
@@ -546,7 +467,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'bigger-pool',
-    ch: 3,
     title: 'More connections, more throughput?',
     secs: 240,
     focus: ['db', 'catalog'],
@@ -586,10 +506,8 @@ export const EXPERIMENTS = [
       avg(r.vs[0].span('good', 120, 240)) < avg(r.vs[1].span('good', 120, 240)),
   },
 
-  // ---- 4. The front door --------------------------------------------------------
   {
     id: 'one-connection',
-    ch: 4,
     title: 'Twice the pods, the same hot one',
     secs: 200,
     focus: ['web', 'catalog'],
@@ -656,7 +574,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'fifty-two-or-four',
-    ch: 4,
     title: 'Two numbers for one crash',
     secs: 110,
     focus: ['gw', 'web'],
@@ -714,7 +631,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'quiet-rescue',
-    ch: 4,
     title: 'The error nobody saw',
     secs: 90,
     focus: ['gw', 'web'],
@@ -763,7 +679,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'sixty-seconds',
-    ch: 4,
     title: 'Sixty seconds of politeness',
     secs: 130,
     focus: ['gw', 'web', 'nodes'],
@@ -820,7 +735,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'fastest-is-broken',
-    ch: 4,
     title: 'The broken pod is the fastest',
     secs: 120,
     focus: ['gw', 'web'],
@@ -876,7 +790,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'ten-percent-nowhere',
-    ch: 4,
     title: 'Ten per cent to a typo',
     secs: 100,
     focus: ['gw', 'web'],
@@ -946,7 +859,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'clean-deploy',
-    ch: 4,
     title: 'The price of a perfect deploy',
     secs: 170,
     focus: ['gw', 'web', 'git', 'argo'],
@@ -997,10 +909,8 @@ export const EXPERIMENTS = [
     expect: (r) => r.at('gw.count', 160) > 100 && r.vs[0].at('gw.count', 160) < 1 && r.at('good', 160) > 0.98,
   },
 
-  // ---- 5. The cluster ----------------------------------------------------------
   {
     id: 'dead-node',
-    ch: 5,
     title: 'Who notices a dead machine?',
     secs: 180,
     focus: ['nodes', 'web'],
@@ -1039,7 +949,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'killer-probe',
-    ch: 5,
     title: 'The health check that caused the outage',
     secs: 300,
     focus: ['catalog', 'checkout', 'db'],
@@ -1082,7 +991,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'late-autoscaler',
-    ch: 5,
     title: 'The autoscaler is always late',
     secs: 420,
     focus: ['web', 'catalog', 'nodes'],
@@ -1138,10 +1046,8 @@ export const EXPERIMENTS = [
       Math.max(...r.vs[0].span('bad', 30, 420)) < 0.35,
   },
 
-  // ---- 6. The change ------------------------------------------------------------
   {
     id: 'undone',
-    ch: 6,
     title: 'The fix that undid itself',
     secs: 60,
     focus: ['git', 'argo', 'web'],
@@ -1190,7 +1096,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'harmless-deploy',
-    ch: 6,
     title: 'A deploy that changed nothing',
     secs: 120,
     focus: ['web', 'git', 'argo'],
@@ -1229,7 +1134,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'one-in-ten',
-    ch: 6,
     title: 'One pod in ten',
     secs: 640,
     focus: ['web', 'git', 'argo'],
@@ -1284,7 +1188,6 @@ export const EXPERIMENTS = [
 
   {
     id: 'two-owners',
-    ch: 6,
     title: 'Two owners of one number',
     secs: 180,
     focus: ['web', 'argo', 'git'],
@@ -1343,7 +1246,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'plan-surprise',
-    ch: 6,
     title: 'The change nobody asked for',
     secs: 300,
     focus: ['git', 'nodes', 'web'],
@@ -1420,10 +1322,8 @@ export const EXPERIMENTS = [
       r.w.aws.dns_ttl === 30,
   },
 
-  // ---- 7. Seeing ------------------------------------------------------------------
   {
     id: 'median-asleep',
-    ch: 7,
     title: 'The median did not notice',
     secs: 180,
     focus: ['db', 'catalog', 'redis'],
@@ -1457,7 +1357,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'burn',
-    ch: 7,
     title: 'How long is a month?',
     secs: 600,
     focus: ['web'],
@@ -1507,7 +1406,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'all-green',
-    ch: 7,
     title: 'All green, and no one got their ticket',
     secs: 900,
     focus: ['queue', 'worker'],
@@ -1543,7 +1441,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'which-alarm',
-    ch: 7,
     title: 'Which alarm goes off?',
     secs: 240,
     focus: ['db', 'web', 'checkout'],
@@ -1588,10 +1485,8 @@ export const EXPERIMENTS = [
       !r.w.alerts.KubePodCrashLooping,
   },
 
-  // ---- 8. The spiral ----------------------------------------------------------------
   {
     id: 'three-tries',
-    ch: 8,
     title: 'Three layers, three tries each',
     secs: 40,
     focus: ['web', 'catalog', 'db'],
@@ -1652,7 +1547,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'outlives',
-    ch: 8,
     title: 'The outage that outlived its cause',
     secs: 300,
     focus: ['db', 'catalog', 'web'],
@@ -1710,7 +1604,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'cold-cache',
-    ch: 8,
     title: 'An empty cache',
     secs: 300,
     focus: ['redis', 'db', 'catalog'],
@@ -1756,10 +1649,8 @@ export const EXPERIMENTS = [
     expect: (r) => r.at('browse', 290) < 0.2 && r.vs[0].at('browse', 290) > 0.98 && r.vs[0].at('redis.hit', 290) > 0.8,
   },
 
-  // ---- 9. On call -----------------------------------------------------------------------
   {
     id: 'spare-zone',
-    ch: 9,
     title: 'What is a spare zone worth?',
     secs: 240,
     focus: ['nodes', 'web'],
@@ -1808,7 +1699,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'first-move',
-    ch: 9,
     title: 'The first move',
     secs: 420,
     focus: ['edge', 'db', 'catalog'],
@@ -1878,7 +1768,6 @@ export const EXPERIMENTS = [
   },
   {
     id: 'spend-it',
-    ch: 9,
     title: 'Ship it on Friday?',
     secs: 240,
     focus: ['git', 'web'],
@@ -1924,5 +1813,4 @@ export const EXPERIMENTS = [
 ];
 
 export const byId = (id) => EXPERIMENTS.find((e) => e.id === id);
-export const inChapter = (n) => EXPERIMENTS.filter((e) => e.ch === n);
 export const defaults = (e) => Object.fromEntries(Object.entries(e.knobs || {}).map(([k, v]) => [k, v.of[0]]));

@@ -1,7 +1,8 @@
 // The two tables of contents.
 
 import { h, icon } from './dom.js';
-import { CHAPTERS, inChapter } from '../content/experiments.js';
+import { byId } from '../content/experiments.js';
+import { STAGES, needs } from '../content/path.js';
 import { INCIDENTS } from '../content/incidents.js';
 import * as store from './store.js';
 
@@ -21,31 +22,41 @@ const mark = (id) => {
 export const chapters = () =>
   h(
     'div.chapters',
-    CHAPTERS.map((c) =>
+    STAGES.filter((s) => Object.keys(s.tries).length).map((s) =>
       h(
         'section',
-        { id: `ch-${c.id}` },
         h(
           'div.chh',
-          h('h3', c.title),
-          h('p', c.line),
-          h('p.small.soft', c.tools),
-          c.page ? h('p', h('a', { href: `#${c.page[0]}` }, c.page[1])) : null,
+          h('h3', s.name),
+          h('p', s.line),
+          h('p.small.soft', s.tools),
+          s.page ? h('p', h('a', { href: `#${s.page[0]}` }, s.page[1])) : null,
         ),
         h(
           'ul',
-          inChapter(c.n).map((e) =>
-            h(
-              'li',
+          Object.keys(s.tries)
+            .map(byId)
+            .map((e) =>
               h(
-                'a',
-                { href: `#${e.id}` },
-                icon(e.predict.type),
-                h('span', h('b', e.title), h('small', KIND[e.predict.type])),
-                mark(e.id),
+                'li',
+                h(
+                  'a',
+                  { href: `#${e.id}` },
+                  icon(e.predict.type),
+                  h(
+                    'span',
+                    h('b', e.title),
+                    h(
+                      'small',
+                      `${KIND[e.predict.type]}. Builds on ${needs(e.id)
+                        .map((l) => l.name)
+                        .join(' and ')}.`,
+                    ),
+                  ),
+                  mark(e.id),
+                ),
               ),
             ),
-          ),
         ),
       ),
     ),
@@ -92,7 +103,12 @@ export const experimentsPage = () => ({
         'p.ask',
         'Each one asks what you think will happen, then runs it. Commit first, even when you are guessing. Being wrong here is cheap, and it is the part you will remember.',
       ),
-      h('p', 'Never used Docker, Kubernetes or AWS? ', h('a', { href: '#start' }, 'Start here'), ' first.'),
+      h(
+        'p',
+        'Never used Docker, Kubernetes or AWS? Begin with ',
+        h('a', { href: '#learn' }, 'the lessons'),
+        '. Each experiment says which ones it builds on.',
+      ),
     ),
     h('section.wrap.band', chapters()),
   ),

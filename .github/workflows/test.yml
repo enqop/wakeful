@@ -20,3 +20,22 @@ jobs:
       - run: npm test
       - run: npx --yes prettier@3 --check .
         if: matrix.node == 22
+  # The files that the lessons are about are real. This keeps them that way.
+  shop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: shop
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci && npm test
+      - run: docker build -t shop:1.0.0 .
+      - run: docker run --rm -v "$PWD/monitoring:/m:ro" -w /m --entrypoint promtool prom/prometheus:v3.17.0 test rules alerts.test.yml
+      - run: helm template shop chart -f chart/values-production.yaml
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform init -backend=false && terraform test
+        working-directory: shop/infra

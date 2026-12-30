@@ -1,16 +1,26 @@
-// The logbook: every prediction, quiz answer and incident, and what they say
-// about you. Used by the page, by the little server and by the command line.
+// The logbook: every prediction, quiz answer and incident, what you explained in
+// your own words, and what all of it says about you. Used by the page, by the little server and by the command line.
 
 const DAY = 86400e3;
-export const fresh = () => ({ v: 1, preds: [], quiz: {}, incidents: [] });
+export const fresh = () => ({ v: 1, preds: [], quiz: {}, incidents: [], said: {} });
 export const isBook = (d) => d?.v === 1 && Array.isArray(d.preds) && Array.isArray(d.incidents) && !!d.quiz;
 
 /** Two logbooks into one. Nothing is lost, and nothing is counted twice. */
 export function merge(a, b) {
   const uniq = (xs) => [...new Map(xs.map((x) => [`${x.id}/${x.at}`, x])).values()].sort((x, y) => x.at - y.at);
-  const quiz = { ...a.quiz };
-  for (const k in b.quiz) if (!quiz[k] || quiz[k].at < b.quiz[k].at) quiz[k] = b.quiz[k];
-  return { v: 1, preds: uniq([...a.preds, ...b.preds]), quiz, incidents: uniq([...a.incidents, ...b.incidents]) };
+  const newer = (x = {}, y = {}) => {
+    const out = { ...x };
+    for (const k in y) if (y[k] && (!out[k] || out[k].at < y[k].at)) out[k] = y[k];
+    return out;
+  };
+  return {
+    v: 1,
+    preds: uniq([...a.preds, ...b.preds]),
+    quiz: newer(a.quiz, b.quiz),
+    incidents: uniq([...a.incidents, ...b.incidents]),
+    said: newer(a.said, b.said),
+    here: newer({ x: a.here }, { x: b.here }).x,
+  };
 }
 
 /** Questions come back after 1 day if wrong, and after 3, 10 and 30 days if right. */

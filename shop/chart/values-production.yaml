@@ -1,0 +1,5 @@
+# Only what is different in production.
+image:
+  repository: ghcr.io/nightjar/shop
+  tag: 1.0.0
+replicas: 6

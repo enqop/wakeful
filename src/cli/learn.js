@@ -5,7 +5,8 @@ import { createInterface } from 'node:readline/promises';
 import { ACTIONS, run, slice } from '../engine/index.js';
 import { exec, clock } from '../shell/index.js';
 import { spark } from '../shell/board.js';
-import { CHAPTERS, EXPERIMENTS, byId, defaults } from '../content/experiments.js';
+import { EXPERIMENTS, byId, defaults } from '../content/experiments.js';
+import { STAGES, LESSONS, ROUTE, lesson, question, stageOf } from '../content/path.js';
 import { INCIDENTS } from '../content/incidents.js';
 import { perform, truthOf, close, tidy } from '../content/lab.js';
 import { calibration, due, firsts, overconfidence } from '../content/book.js';
@@ -30,34 +31,102 @@ const settings = (o) =>
       }),
   );
 
-export function list(o) {
-  const b = files.book();
+/** Done, for each place on the path. */
+function progress(b) {
   const tried = new Map(firsts(b).map((p) => [p.id, p]));
   const closed = new Set(b.incidents.filter((x) => x.healed).map((x) => x.id));
+  return (x) =>
+    x.kind === 'try'
+      ? tried.get(x.id)
+      : x.kind === 'call'
+        ? closed.has(x.id) || undefined
+        : b.quiz[x.hash] || undefined;
+}
+const titleOf = (x) =>
+  ({
+    lesson: () => lesson(x.id).title,
+    check: () => 'Do you know this? The check for this stage',
+    try: () => byId(x.id).title,
+    call: () => INCIDENTS.find((i) => i.id === x.id).title,
+  })[x.kind]();
+
+export function list(o) {
+  const b = files.book();
+  const done = progress(b);
+  const mine = files.all().filter((i) => !INCIDENTS.includes(i));
   if (o.json)
     return json({
-      experiments: EXPERIMENTS.map((e) => ({
-        id: e.id,
-        chapter: CHAPTERS.find((c) => c.n === e.ch).title,
-        title: e.title,
-        predicted: tried.has(e.id),
-        right: tried.get(e.id)?.right,
+      here: b.here?.hash,
+      path: STAGES.map((s) => ({
+        stage: s.n,
+        name: s.name,
+        about: s.line,
+        items: ROUTE.filter((x) => x.stage === s).map((x) => ({
+          kind: { try: 'experiment', call: 'incident' }[x.kind] || x.kind,
+          id: x.id,
+          title: titleOf(x),
+          done: !!done(x),
+          right: done(x)?.right,
+          level: x.kind === 'call' ? INCIDENTS.find((i) => i.id === x.id).level : undefined,
+        })),
       })),
-      incidents: files.all().map((i) => ({ id: i.id, level: i.level, brief: i.brief, closed: closed.has(i.id) })),
+      yours: mine.map((i) => ({ id: i.id, level: i.level, brief: i.brief })),
     });
-  for (const c of CHAPTERS) {
-    say('', `${bold(c.title)}  ${dim(c.line)}`);
-    for (const e of EXPERIMENTS.filter((x) => x.ch === c.n))
-      say(`  ${tried.has(e.id) ? (tried.get(e.id).right ? green('✓') : '·') : ' '} ${e.id.padEnd(26)}${e.title}`);
+  const mark = (d) => (d ? (d.right === false ? '·' : green('✓')) : ' ');
+  for (const s of STAGES) {
+    say('', `${bold(`${s.n}. ${s.name}`)}  ${dim(s.line)}`);
+    for (const x of ROUTE.filter((r) => r.stage === s))
+      say(
+        `  ${mark(done(x))} ${{ lesson: 'learn', check: '', try: 'try', call: 'page' }[x.kind].padEnd(6)}${(x.kind === 'check' ? '' : x.id).padEnd(26)}${titleOf(x)}`,
+      );
   }
-  say('', bold('Incidents'));
-  for (const i of files.all())
-    say(
-      `  ${closed.has(i.id) ? green('✓') : ' '} ${i.id.padEnd(26)}${'!'.repeat(i.level).padEnd(5)}${i.title}${INCIDENTS.includes(i) ? '' : dim('  (yours)')}`,
-    );
+  if (mine.length) say('', bold('Your own incidents'));
+  for (const i of mine) say(`  ${mark(done({ kind: 'call', id: i.id }))} page  ${i.id.padEnd(26)}${i.title}`);
+  say('', dim('Lessons have pictures, so they are best in the browser: potoo start'));
 }
 
-const question = (e) => {
+/** A lesson in letters. The pictures are in the browser. */
+export function teach(o) {
+  const b = files.book();
+  const l = lesson(o._[1] || (b.here?.hash || '').replace('learn-', '') || LESSONS[0].id);
+  if (!l) throw new Error(`No lesson called "${o._[1]}". See \`potoo list\`.`);
+  const real = []
+    .concat(l.bench || [])
+    .map((x) => ({ file: x.file, about: x.lead, versions: x.rungs.map((r) => ({ name: r.name, why: r.why })) }));
+  if (o.json)
+    return json({
+      id: l.id,
+      stage: stageOf(l.id).name,
+      title: l.title,
+      problem: l.problem,
+      idea: l.is,
+      like: l.like,
+      files: real,
+      mixedUp: l.mix,
+      questions: l.check.map((c) => ({ q: c.q, options: c.of.map((x) => x[0]) })),
+      inTheirWords: { asked: l.explain.q, theyWrote: b.said?.[l.id]?.text || null, shouldContain: l.explain.points },
+      commandsToTry: l.own?.cmds,
+      page: `#learn-${l.id}`,
+    });
+  say('', bold(l.title), '', words(l.problem), '', ...l.is.map((x) => `${words(x)}\n`));
+  if (l.like) say(words(l.like), '');
+  for (const f of real)
+    say(`${bold(f.file)}`, ...f.versions.map((v, i) => words(`${i + 1}. ${v.name}: ${v.why}`, '  ')), '');
+  if (l.own)
+    say(
+      bold('On your own computer'),
+      words(l.own.needs),
+      ...l.own.cmds.map(([c, t]) => `  ${c}\n${words(t, '      ')}`),
+      '',
+    );
+  say(
+    words(`${l.explain.q} Say it aloud. Then compare: ${l.explain.points.join('; ')}.`),
+    '',
+    dim(`With pictures: potoo start, then #learn-${l.id}`),
+  );
+}
+
+const ask = (e) => {
   const p = e.predict;
   say('', bold(e.title), '', words(e.scene), '', words(e.ask), '');
   if (p.type === 'choice') p.options.forEach((x, i) => say(`  ${i + 1}  ${x}`));
@@ -117,7 +186,7 @@ export function show(o) {
       real: e.real,
     });
   }
-  question(e);
+  ask(e);
   if (!mine)
     return say(
       '',
@@ -131,7 +200,7 @@ export function show(o) {
 export async function attempt(o) {
   const e = experiment(o._[1]);
   const p = e.predict;
-  question(e);
+  ask(e);
   let v = o.answer;
   let sure = o.sure;
   if (p.type === 'draw' && v === undefined)
@@ -184,7 +253,10 @@ export function log(o) {
   const cal = calibration(b);
   const f = firsts(b).filter((p) => byId(p.id));
   const over = overconfidence(cal);
-  const back = due(b).filter(byId);
+  const back = due(b)
+    .map((id) => [id, byId(id)?.quiz.q || question(id, b.quiz[id].step)?.q])
+    .filter(([, q]) => q);
+  const taught = LESSONS.filter((l) => b.quiz[`learn-${l.id}`]);
   if (o.json)
     return json({
       predictions: f.map((p) => ({
@@ -198,14 +270,19 @@ export function log(o) {
       incidents: b.incidents.map((i) => ({ ...i, at: new Date(i.at).toISOString().slice(0, 10) })),
       calibration: cal,
       overconfidence: over,
-      dueForReview: back.map((id) => ({ id, question: byId(id).quiz.q })),
+      dueForReview: back.map(([id, q]) => ({ id, question: q })),
+      here: b.here?.hash,
+      lessons: taught.map((l) => ({ id: l.id, right: b.quiz[`learn-${l.id}`].right })),
+      inTheirWords: Object.entries(b.said || {})
+        .filter(([id]) => lesson(id))
+        .map(([id, x]) => ({ lesson: id, asked: lesson(id).explain.q, wrote: x.text })),
     });
-  if (!f.length && !b.incidents.length)
+  if (!f.length && !b.incidents.length && !taught.length)
     return say(
-      'Nothing here yet. Every prediction you make is written down, with how sure you were. Try: potoo try one-in-ten',
+      'Nothing here yet. Every prediction you make is written down, with how sure you were. Begin with: potoo learn',
     );
   say(
-    `${f.length} of ${EXPERIMENTS.length} experiments predicted, ${f.filter((p) => p.right).length} called correctly. ${new Set(b.incidents.filter((x) => x.healed).map((x) => x.id)).size} incidents closed.`,
+    `${taught.length} of ${LESSONS.length} lessons. ${f.length} of ${EXPERIMENTS.length} experiments predicted, ${f.filter((p) => p.right).length} called correctly. ${new Set(b.incidents.filter((x) => x.healed).map((x) => x.id)).size} incidents closed.`,
     '',
   );
   for (const c of cal) say(`  When ${String(c.conf).padStart(3)}% sure, right ${c.right} of ${c.n} times.`);
@@ -220,7 +297,7 @@ export function log(o) {
             : 'When you say you are sure, you can be believed.',
       ),
     );
-  if (back.length) say('', `Due for another look: ${back.join(', ')}`);
+  if (back.length) say('', `Due for another look: ${back.map(([id]) => id).join(', ')}`);
 }
 
 /**

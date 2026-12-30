@@ -1,0 +1,20 @@
+groups:
+  - name: shop
+    rules:
+      - record: shop:errors:ratio_5m
+        expr: |
+          sum(rate(http_requests_total{code=~"5.."}[5m]))
+            / sum(rate(http_requests_total[5m]))
+      - record: shop:errors:ratio_1h
+        expr: |
+          sum(rate(http_requests_total{code=~"5.."}[1h]))
+            / sum(rate(http_requests_total[1h]))
+
+      # The promise is 99.9%. This speed would use up a month of it in two days.
+      - alert: ShopLosingVisitors
+        expr: shop:errors:ratio_1h > 14.4 * 0.001 and shop:errors:ratio_5m > 14.4 * 0.001
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of visitors get an error"
+          runbook: https://runbooks.example/shop-losing-visitors

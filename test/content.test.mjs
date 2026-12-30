@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EXPERIMENTS, CHAPTERS, defaults } from '../src/content/experiments.js';
+import { EXPERIMENTS, defaults } from '../src/content/experiments.js';
 import { INCIDENTS } from '../src/content/incidents.js';
 import { perform, truthOf } from '../src/content/lab.js';
 import { unfair, incomplete } from '../src/content/desk.js';
@@ -31,7 +31,6 @@ for (const e of EXPERIMENTS) {
       assert.ok(Math.max(...s) <= p.max * 1.6, `${Math.max(...s)} does not fit on paper of ${p.max}`);
     }
     assert.ok(e.quiz.options[e.quiz.answer] && e.quiz.why);
-    assert.ok(CHAPTERS.some((c) => c.n === e.ch));
   });
 
   test(`experiment knobs: ${e.title}`, () => {

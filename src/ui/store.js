@@ -62,6 +62,17 @@ export function answered(id, right) {
   B.review(book, id, right);
   save();
 }
+/** What you wrote in your own words, and where you were last. */
+export const said = (id) => book.said?.[id];
+export function tell(id, text) {
+  book.said = { ...book.said, [id]: { text, at: Date.now() } };
+  save();
+}
+export function visit(hash) {
+  if (book.here?.hash === hash) return;
+  book.here = { hash, at: Date.now() };
+  save();
+}
 export function take(json) {
   const d = JSON.parse(json);
   if (!B.isBook(d)) throw new Error('That is not a Potoo logbook.');

@@ -11,8 +11,11 @@ import { potoo } from './potoo.js';
 import { seg, SURE } from './widgets.js';
 import { inspector } from './inspector.js';
 import { clock, age } from '../shell/format.js';
-import { incident, INCIDENTS, PLACES, CAUSES } from '../content/incidents.js';
+import { incident, PLACES, CAUSES } from '../content/incidents.js';
 import { byId } from '../content/experiments.js';
+import { stageOf, after } from '../content/path.js';
+import { place } from './lesson.js';
+import { explain as markWords } from './words.js';
 import {
   untilPaged,
   healthy,
@@ -93,6 +96,14 @@ export function incidentPage(id) {
             h('button.btn', { type: 'button', onclick: room }, 'Take the page'),
             h('a.btn.line', { href: '#incidents' }, 'Not now'),
           ),
+          stageOf(inc.id)?.n === 8 && !store.beaten('nobody-can-buy')
+            ? h(
+                'p.small',
+                'Your first time on call? ',
+                h('a', { href: '#learn-incident' }, 'Do one together first'),
+                '.',
+              )
+            : null,
           h('p.small', `Level ${inc.level}. About ${inc.minutes} minutes. Nothing here can break anything real.`),
         ),
       ),
@@ -466,7 +477,8 @@ export function incidentPage(id) {
     const pm = draft(inc, w, { paged, healed: healed ? state.healed : null, moves, notes: state.notes });
     const area = h('textarea', { id: 'pm', rows: 16, spellcheck: false });
     area.value = pm;
-    const next = INCIDENTS[(INCIDENTS.indexOf(inc) + 1) % INCIDENTS.length];
+    const next = place(after(`incident-${inc.id}`)) || { name: 'You have reached the end of the path', href: '#learn' };
+    const S = stageOf(inc.id);
 
     fill(
       page,
@@ -474,7 +486,12 @@ export function incidentPage(id) {
         'section.wall.wrap.deb',
         h(
           'div',
-          h('p.crumb', h('a', { href: '#incidents' }, 'Incidents')),
+          h(
+            'p.crumb',
+            S
+              ? [h('a', { href: '#learn' }, `Stage ${S.n}: ${S.name}`), ', incident']
+              : h('a', { href: '#incidents' }, 'Incidents'),
+          ),
           h('h1', healed ? `Over in ${mmss(state.healed - paged)}` : inc.title),
           h(
             'p.ask',
@@ -577,15 +594,10 @@ export function incidentPage(id) {
       ),
       h(
         'section.wrap.band.onward',
-        h(
-          'div',
-          h('p.soft', 'Next page'),
-          h('h2', h('a', { href: `#incident-${next.id}` }, next.title)),
-          h('p', next.brief),
-        ),
+        h('div', h('p.soft', 'Next on the path'), h('h2', h('a', { href: next.href }, next.name))),
         h(
           'div.row',
-          h('a.btn', { href: `#incident-${next.id}` }, 'Go on', icon('next')),
+          h('a.btn', { href: next.href }, 'Go on', icon('next')),
           h(
             'button.btn.line',
             {
@@ -600,10 +612,12 @@ export function incidentPage(id) {
         ),
       ),
     );
+    markWords(page, { seen: new Set(['server', 'request', 'response', 'incident']) });
     scrollTo(0, 0);
     void add;
   }
   briefing();
+  store.visit(`incident-${inc.id}`);
   return {
     el: page,
     title: inc.title,

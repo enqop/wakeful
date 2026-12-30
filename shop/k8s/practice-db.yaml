@@ -1,0 +1,63 @@
+# A database for practising on your own computer. In production it would be a
+# managed one, such as RDS in ../infra, and the password would not be in Git.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: shop
+stringData:
+  password: practice-only
+  database-url: postgres://shop:practice-only@db:5432/shop
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: schema
+data:
+  schema.sql: |
+    create table shows (name text primary key, seats integer not null check (seats >= 0));
+    insert into shows values ('The Night Herons', 120);
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+spec:
+  clusterIP: None
+  selector: { app: db }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+spec:
+  serviceName: db
+  replicas: 1
+  selector:
+    matchLabels: { app: db }
+  template:
+    metadata:
+      labels: { app: db }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18-alpine
+          env:
+            - { name: POSTGRES_USER, value: shop }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: shop, key: password }
+          readinessProbe:
+            exec: { command: [pg_isready, -U, shop, -h, 127.0.0.1] }
+            periodSeconds: 3
+          volumeMounts:
+            - { name: tickets, mountPath: /var/lib/postgresql }
+            - { name: schema, mountPath: /docker-entrypoint-initdb.d }
+      volumes:
+        - name: schema
+          configMap: { name: schema }
+  volumeClaimTemplates:
+    - metadata: { name: tickets }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }

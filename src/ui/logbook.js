@@ -4,6 +4,7 @@ import { h, fill, md, copy, put } from './dom.js';
 import { answers } from './widgets.js';
 import { byId, EXPERIMENTS } from '../content/experiments.js';
 import { incident, INCIDENTS } from '../content/incidents.js';
+import { question, lesson, LESSONS } from '../content/path.js';
 import { firsts as firstTries, overconfidence } from '../content/book.js';
 import * as store from './store.js';
 
@@ -44,6 +45,14 @@ function dial(cal) {
   );
 }
 
+/** The question behind an entry: from an experiment, a lesson or a stage. */
+const ask = (id, b) => {
+  const e = byId(id);
+  return e
+    ? { q: e.quiz.q, options: e.quiz.options, answer: e.quiz.answer, why: () => e.quiz.why, title: e.title, hash: id }
+    : question(id, b.quiz[id].step);
+};
+
 export function logbookPage() {
   const el = h('article');
   const draw = () => {
@@ -51,7 +60,12 @@ export function logbookPage() {
     const cal = store.calibration();
     const firsts = firstTries(b).filter((p) => byId(p.id));
     const right = firsts.filter((p) => p.right).length;
-    const due = store.due().filter(byId);
+    const due = store
+      .due()
+      .map((id) => [id, ask(id, b)])
+      .filter(([, q]) => q);
+    const taught = LESSONS.filter((l) => b.quiz[`learn-${l.id}`]);
+    const said = Object.entries(b.said || {}).filter(([id]) => lesson(id));
     const n = cal.reduce((s, c) => s + c.n, 0);
     const over = overconfidence(cal);
     const verdict =
@@ -71,8 +85,8 @@ export function logbookPage() {
         h('h1', 'Logbook'),
         h(
           'p.ask',
-          n
-            ? `${firsts.length} of ${EXPERIMENTS.length} experiments, ${right} called correctly on the first try. ${new Set(b.incidents.filter((x) => x.healed).map((x) => x.id)).size} of ${INCIDENTS.length} incidents closed.`
+          n || taught.length
+            ? `${taught.length} of ${LESSONS.length} lessons. ${firsts.length} of ${EXPERIMENTS.length} experiments, ${right} called correctly on the first try. ${new Set(b.incidents.filter((x) => x.healed).map((x) => x.id)).size} of ${INCIDENTS.length} incidents closed.`
             : 'Every prediction you make is written down here, with how sure you were. It fills up as you go.',
         ),
       ),
@@ -86,16 +100,15 @@ export function logbookPage() {
             ),
             h(
               'div.dues',
-              due.slice(0, 4).map((id) => {
-                const e = byId(id);
+              due.slice(0, 4).map(([id, e]) => {
                 const out = h('p', { hidden: true });
-                const a = answers(`due-${id}`, e.quiz.options, (k) => {
-                  a.reveal(e.quiz.answer);
-                  fill(out, md(e.quiz.why));
+                const a = answers(`due-${id}`, e.options.map(md), (k) => {
+                  a.reveal(e.answer, 'The better answer');
+                  fill(out, md(e.why(k)));
                   out.hidden = false;
-                  store.answered(id, k === e.quiz.answer);
+                  store.answered(id, k === e.answer);
                 });
-                return h('div', h('p.ask', md(e.quiz.q)), a, out, h('p.small', h('a', { href: `#${id}` }, e.title)));
+                return h('div', h('p.ask', md(e.q)), a, out, h('p.small', h('a', { href: `#${e.hash}` }, e.title)));
               }),
             ),
           )
@@ -113,10 +126,29 @@ export function logbookPage() {
         ),
         h('div.paper', dial(cal)),
       ),
+      said.length
+        ? h(
+            'section.wrap.band.saids',
+            h('h2', 'In your own words'),
+            h('p.soft', 'Read an old one before you look at the lesson again. What would you say differently today?'),
+            h(
+              'div.dues',
+              said
+                .sort((p, q) => q[1].at - p[1].at)
+                .map(([id, x]) =>
+                  h(
+                    'blockquote',
+                    h('p', x.text),
+                    h('footer', `${day(x.at)}, `, h('a', { href: `#learn-${id}` }, lesson(id).title)),
+                  ),
+                ),
+            ),
+          )
+        : null,
       h(
         'section.wrap.band.log',
         h('h2', 'Everything so far'),
-        firsts.length || b.incidents.length
+        firsts.length || b.incidents.length || taught.length
           ? h(
               'div.scroll',
               h(
@@ -131,6 +163,15 @@ export function logbookPage() {
                 h(
                   'tbody',
                   [
+                    ...taught.map((l) => {
+                      const q = b.quiz[`learn-${l.id}`];
+                      return [
+                        q.at,
+                        h('a', { href: `#learn-${l.id}` }, l.title),
+                        '',
+                        q.right ? 'learned' : 'coming back soon',
+                      ];
+                    }),
                     ...firsts.map((p) => [
                       p.at,
                       h('a', { href: `#${p.id}` }, byId(p.id).title),
@@ -151,7 +192,7 @@ export function logbookPage() {
                 ),
               ),
             )
-          : h('p', h('a', { href: `#${EXPERIMENTS[0].id}` }, 'Make your first prediction')),
+          : h('p', h('a', { href: '#learn' }, 'Begin with the first lesson')),
       ),
       h(
         'section.desk.wrap.band',

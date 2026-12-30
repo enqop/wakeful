@@ -55,6 +55,17 @@ test('an incident, one command at a time, from the page to the look back', () =>
   assert.equal(JSON.parse(potoo('log', '--json')).incidents.length, 1);
 });
 
+test('the path can be read in the terminal, and it knows where you are', () => {
+  const { potoo } = desk();
+  assert.match(potoo('list'), /1\. One computer[\s\S]*learn server[\s\S]*11\. On your own/);
+  assert.match(potoo('learn', 'docker'), /What is Docker\?[\s\S]*container/);
+  assert.match(potoo('learn', 'nonsense'), /^FAILED[\s\S]*No lesson/);
+  const l = JSON.parse(potoo('learn', 'docker', '--json'));
+  assert.equal(l.id, 'docker');
+  const all = JSON.parse(potoo('list', '--json'));
+  assert.equal(all.path.length, 11);
+});
+
 test('the outcome of an experiment is withheld until there is a prediction', () => {
   const { potoo } = desk();
   const before = potoo('show', 'three-tries', '--json');

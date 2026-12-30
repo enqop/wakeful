@@ -1,0 +1,8 @@
+# A cluster of three machines on your own computer:  kind create cluster --config k8s/kind.yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: shop
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker

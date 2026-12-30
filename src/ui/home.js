@@ -1,14 +1,32 @@
-import { h, put, attr, md } from './dom.js';
+import { h, put, fill, attr, md, icon } from './dom.js';
 import { Board, annunciator } from './board.js';
 import { Live } from './live.js';
 import { moodOf } from './frame.js';
 import { potoo } from './potoo.js';
 import { trips } from './sandbox.js';
-import { chapters, pagers } from './lists.js';
+import { pagers } from './lists.js';
+import { here, begun } from './learn.js';
+import { place } from './lesson.js';
+import { PARTS } from '../content/parts.js';
+import { STAGES, LESSONS } from '../content/path.js';
 import { narrate } from '../content/narrate.js';
 import { INCIDENTS } from '../content/incidents.js';
 import { EXPERIMENTS } from '../content/experiments.js';
-import * as store from './store.js';
+
+// The parts of the board, and the lesson about each.
+const LEARN = {
+  users: 'server',
+  edge: 'network',
+  lb: 'copies',
+  web: 'kubernetes',
+  catalog: 'services',
+  checkout: 'services',
+  worker: 'queue',
+  redis: 'cache',
+  db: 'database',
+  pay: 'timeouts',
+  queue: 'queue',
+};
 
 const bar = (label, v, strong) =>
   h(
@@ -24,31 +42,69 @@ export function homePage(go) {
   const bird = potoo(150, 'calm');
   const now = h('p.tellnow', { 'aria-live': 'off' });
   const T = trips(['node', 'pay', 'flush', 'surge'], live);
-  const next = EXPERIMENTS.find((e) => !store.first(e.id)) || EXPERIMENTS[0];
-  const some = store.get().preds.length > 0;
+  const some = begun();
+  const next = place(here());
   const reset = h('button.btn.line.small', { type: 'button', onclick: () => live.reset() }, 'Put everything right');
+  const what = h('div.homecard', { role: 'status', hidden: true });
   const board = new Board({
-    onpick: () => go('#sandbox'),
+    onpick: (k) => {
+      const p = PARTS[k];
+      what.hidden = false;
+      fill(
+        what,
+        h('h2', p.name),
+        h('p', md(p.is)),
+        LEARN[k] ? h('a', { href: `#learn-${LEARN[k]}` }, 'The lesson about this') : null,
+      );
+      what.scrollIntoView({ block: 'nearest' });
+    },
     bird,
     controls: h('div', T),
     head: h(
-      'div',
-      h('h1', 'A production system you are allowed to break'),
-      now,
+      'div.homehead',
+      h('h1', 'Learn how real systems work, from the very beginning'),
+      h(
+        'p.ask',
+        'Docker, Kubernetes, AWS, Terraform and the rest, explained from zero. You see each idea, change it, and break it.',
+      ),
       h(
         'div.row',
-        some
-          ? h('a.btn', { href: `#${next.id}` }, 'Carry on')
-          : h('a.btn', { href: '#start' }, 'New to this? Start here'),
-        some ? null : h('a.btn.line', { href: `#${next.id}` }, 'Go to the experiments'),
-        reset,
+        h('a.btn', { href: next.href }, some ? `Carry on: ${next.name}` : 'Start from the beginning', icon('next')),
+        h('a.btn.line', { href: some ? '#learn' : '#map' }, some ? 'The whole path' : 'See how it all connects'),
       ),
     ),
   });
   const three = ['nobody-can-buy', 'provider-says-fixed', 'very-quiet'].map((id) => INCIDENTS.find((i) => i.id === id));
   const el = h(
     'article',
-    h('section.wall.wrap', alarms.el, board.root),
+    h('section.wall.wrap', alarms.el, board.root, what, h('div.under', now, reset)),
+    h(
+      'section.wrap.band',
+      h(
+        'div.sech',
+        h('h2', 'One path, from beginner to on call'),
+        h('a.btn.line.small', { href: '#learn' }, 'Open the path'),
+      ),
+      h(
+        'p',
+        `${LESSONS.length} lessons in ${STAGES.length} stages. Each starts with a problem somebody really has, shows you the idea, and then hands you the real file: a Dockerfile, a Kubernetes manifest, a Terraform plan. ${EXPERIMENTS.length} experiments and ${INCIDENTS.length} incidents come where you are ready for them.`,
+      ),
+      h(
+        'ol.short',
+        STAGES.map((x) =>
+          h(
+            'li',
+            h(
+              'a',
+              { href: x.lessons[0] ? `#learn-${x.lessons[0].id}` : '#learn' },
+              h('b', x.name),
+              h('span', x.line),
+              h('small', x.tools),
+            ),
+          ),
+        ),
+      ),
+    ),
     h(
       'section.wrap.band.about',
       h(
@@ -56,7 +112,7 @@ export function homePage(go) {
         h('h2', 'Say what will happen. Then run it.'),
         h(
           'p',
-          'This is Nightjar, a company that sells concert tickets. Four services, a database, a cache, a queue and three machines, with Git, Argo CD and Terraform behind them. It all runs in this page, one second at a time, and nothing is scripted. Fill a queue and it overflows. Add retries and they pile up. Break one thing and watch it reach the others.',
+          'The board above is Nightjar, a company that sells concert tickets. Four services, a database, a cache, a queue and three machines, with Git, Argo CD and Terraform behind them. It all runs in this page, one second at a time, and nothing is scripted. Fill a queue and it overflows. Add retries and they pile up. Break one thing and watch it reach the others.',
         ),
         h(
           'p',
@@ -95,15 +151,6 @@ export function homePage(go) {
         h('a.btn.line.small', { href: '#incidents' }, `All ${INCIDENTS.length} incidents`),
       ),
       pagers(three),
-    ),
-    h(
-      'section.wrap.band',
-      h(
-        'div.sech',
-        h('h2', `${EXPERIMENTS.length} experiments, one system`),
-        h('p.soft', 'Start anywhere. The order is a suggestion.'),
-      ),
-      chapters(),
     ),
     h(
       'section.desk.wrap.band.cc',

@@ -1,0 +1,30 @@
+# promtool test rules alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: an hour of 5% errors wakes somebody up
+    interval: 1m
+    input_series:
+      - series: http_requests_total{code="200"}
+        values: 0+950x90
+      - series: http_requests_total{code="500"}
+        values: 0+50x90
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: ShopLosingVisitors
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: 5% of visitors get an error
+              runbook: https://runbooks.example/shop-losing-visitors
+  - name: one bad minute does not
+    interval: 1m
+    input_series:
+      - series: http_requests_total{code="200"}
+        values: 0+1000x90
+      - series: http_requests_total{code="500"}
+        values: 0x59 0+200x1 200x30
+    alert_rule_test:
+      - eval_time: 62m
+        alertname: ShopLosingVisitors
+        exp_alerts: []

@@ -6,14 +6,18 @@ import { Chart, judge, mmss, say } from './chart.js';
 import { frame } from './frame.js';
 import { seg, answers, SURE } from './widgets.js';
 import { shown } from './terminal.js';
-import { EXPERIMENTS, CHAPTERS, byId, defaults } from '../content/experiments.js';
+import { byId, defaults } from '../content/experiments.js';
+import { stageOf, needs, after } from '../content/path.js';
 import { perform, truthOf, close as near, tidy as round } from '../content/lab.js';
+import { place } from './lesson.js';
+import { explain as markWords } from './words.js';
 import * as store from './store.js';
 
 export function experimentPage(id, go) {
   const e = byId(id);
   const p = e.predict;
-  const ch = CHAPTERS.find((c) => c.n === e.ch);
+  const S = stageOf(id);
+  const base1 = needs(id);
   const mine = { v: null, conf: null };
   let raf = 0;
   let film = null;
@@ -184,7 +188,8 @@ export function experimentPage(id, go) {
   const again = h('button.btn.line.small', { type: 'button', onclick: () => play() }, icon('redo'), 'Play again');
   const skip = h('button.btn.line.small', { type: 'button', onclick: () => finish() }, 'Skip to the end');
   const deck = h('div.deck', { hidden: true }, h('label', { for: 'time' }, 'Time'), time, clock, again, skip);
-  const after = h('div.after', { hidden: true });
+  const after1 = h('div.after', { hidden: true });
+  const seen = new Set(['server', 'request', 'response']);
   const el = h(
     'article.lab',
     h(
@@ -193,10 +198,18 @@ export function experimentPage(id, go) {
         'div.bench',
         h(
           'div.q',
-          h('p.crumb', h('a', { href: '#experiments' }, ch.title)),
+          h('p.crumb', h('a', { href: '#learn' }, `Stage ${S.n}: ${S.name}`), ', experiment'),
           h('h1', e.title),
           h('p.ask', md(e.ask)),
           h('p.soft', md(e.scene)),
+          base1.length
+            ? h(
+                'p.small.needs',
+                'Builds on ',
+                base1.map((l, i) => [i ? ' and ' : '', h('a', { href: `#learn-${l.id}` }, l.name)]),
+                '.',
+              )
+            : null,
           form,
           verdict,
         ),
@@ -204,7 +217,7 @@ export function experimentPage(id, go) {
       ),
       board.root,
     ),
-    after,
+    after1,
   );
 
   function seek(t, fromSlider) {
@@ -348,7 +361,7 @@ export function experimentPage(id, go) {
         x.hidden = true;
       });
     explain();
-    after.hidden = false;
+    after1.hidden = false;
     verdict.focus({ preventScroll: true });
   }
 
@@ -376,8 +389,7 @@ export function experimentPage(id, go) {
       chart.show(e.secs);
       seek(e.secs - 1, false);
     };
-    const i = EXPERIMENTS.indexOf(e);
-    const nxt = EXPERIMENTS[(i + 1) % EXPERIMENTS.length];
+    const nxt = place(after(id)) || { name: 'The whole path', href: '#learn' };
     const why = h('div.quizwhy', { hidden: true });
     const qz = answers('Check', e.quiz.options, (k) => {
       qz.reveal(e.quiz.answer);
@@ -424,7 +436,7 @@ export function experimentPage(id, go) {
       : null;
     if (knobbox) deck.after(knobbox);
     fill(
-      after,
+      after1,
       h(
         'section.wrap.band.why',
         h(
@@ -455,15 +467,10 @@ export function experimentPage(id, go) {
       ),
       h(
         'section.wrap.band.onward',
-        h(
-          'div',
-          h('p.soft', `Next in ${CHAPTERS.find((c) => c.n === nxt.ch).title}`),
-          h('h2', h('a', { href: `#${nxt.id}` }, nxt.title)),
-          h('p', md(nxt.ask)),
-        ),
+        h('div', h('p.soft', 'Next on the path'), h('h2', h('a', { href: nxt.href }, nxt.name))),
         h(
           'div.row',
-          h('a.btn', { href: `#${nxt.id}` }, 'Go on', icon('next')),
+          h('a.btn', { href: nxt.href }, 'Go on', icon('next')),
           h('a.btn.line', { href: '#experiments' }, 'All experiments'),
         ),
         h(
@@ -476,9 +483,13 @@ export function experimentPage(id, go) {
       ),
     );
     void go;
+    markWords(after1, { seen });
+    markWords(verdict, { seen });
     open(e.real[0][0], reals.querySelector('button'));
   }
   ready();
+  markWords(el, { seen });
+  store.visit(id);
   return {
     el,
     title: e.title,

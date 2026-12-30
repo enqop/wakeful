@@ -1,0 +1,9 @@
+{
+  "name": "shop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node shop.mjs", "test": "node --test" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "pg": "^8.23.1" }
+}

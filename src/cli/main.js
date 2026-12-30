@@ -10,7 +10,9 @@ import { options, say, bold } from './say.js';
 
 const HELP = `${bold('Potoo')}, a production system you are allowed to break.
 
-  potoo start                       open the simulator in your browser
+  potoo start                       open it in your browser. New to all this? Begin there.
+  potoo list                        the whole path, and what you have done
+  potoo learn [lesson]              a lesson, without its pictures
 
 Incidents
   potoo page [name] [--level 1-4]   get paged, here in the terminal
@@ -20,7 +22,6 @@ Incidents
   potoo do "<command>"              run a command, one at a time (also: wait, call, note, hint, over)
 
 Experiments
-  potoo list                        everything there is, and what you have done
   potoo try <name>                  predict first, then see
   potoo show <name>                 the question, and the explanation once you have predicted
   potoo log [--json]                your logbook: how often were you right when you were sure?
@@ -76,6 +77,7 @@ const VERBS = {
   over: incident.over,
   drafts: incident.drafts,
   list: learn.list,
+  learn: learn.teach,
   try: learn.attempt,
   show: learn.show,
   log: learn.log,

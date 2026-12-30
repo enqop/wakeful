@@ -47,11 +47,11 @@ export function answers(name, options, onpick) {
       ),
     ),
   );
-  el.reveal = (right) => {
+  el.reveal = (right, word = 'What happened') => {
     [...el.children].forEach((l, i) => {
       l.firstChild.disabled = true;
       attr(l, 'data-r', i === right ? 'right' : i === picked ? 'wrong' : 'other');
-      if (i === right) l.append(h('em', i === picked ? 'Your answer, and right' : 'What happened'));
+      if (i === right) l.append(h('em', i === picked ? 'Your answer, and right' : word));
       else if (i === picked) l.append(h('em', 'Your answer'));
     });
   };

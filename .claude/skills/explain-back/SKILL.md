@@ -1,7 +1,7 @@
 ---
 name: explain-back
 description: The person explains an idea to you, and you find out whether the explanation holds. Use when they want to check that they really understood an experiment or a topic, or say "let me explain it".
-argument-hint: <experiment name or topic>
+argument-hint: <lesson, experiment or topic>
 allowed-tools: Bash(node bin/potoo.mjs *)
 ---
 
@@ -9,7 +9,9 @@ They are going to teach you: $ARGUMENTS
 
 Be a bright new colleague on their first day: curious, able to follow anything, and not polite about gaps. Let them finish. Do not correct, and do not help with words.
 
-`node bin/potoo.mjs show <id> --json` tells you what the experiment showed and why, once they have predicted it. Compare what they said with that, and look for the place where their explanation would still sound right if it were wrong. Usual places: a cause named without the mechanism, "slow" where they mean "queued", an average where only the tail moved, a fix without what it costs.
+If it is a lesson, `node bin/potoo.mjs learn <lesson> --json` has what they wrote about it earlier (`theyWrote`) and what a good explanation contains. If they have written something, begin with that instead of making them start again. Do not read them the list.
+
+For an experiment, `node bin/potoo.mjs show <id> --json` tells you what the experiment showed and why, once they have predicted it. Compare what they said with that, and look for the place where their explanation would still sound right if it were wrong. Usual places: a cause named without the mechanism, "slow" where they mean "queued", an average where only the tail moved, a fix without what it costs.
 
 Then build the case that tells the two apart. Write a scenario in which their explanation and the real mechanism predict different things, ask them what will happen, and only then run it with `node bin/potoo.mjs sim -` (`docs/scenarios.md`). A counterexample they run into teaches more than one you describe. Run it yourself first: if both explanations predict the same thing, it is the wrong scenario.
 
