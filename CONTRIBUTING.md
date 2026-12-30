@@ -48,6 +48,10 @@ Three rules hold it together:
 
 Buttons, switches, tabs, tables and everything else that is not a drawing come from [Livery](https://github.com/enqop/livery), a design system you copy instead of install. Look there first, use its colours by name, and write your own CSS last. `npx shadcn@latest add enqop/livery/dialog` copies one more component into `src/ui/components`; give it a line in `src/ui/kit/design.ts`. The same command with `--diff` shows what is new in one you have, and with `--overwrite` takes it. `npm run design` checks the rules. The theme is Livery's own Onyx, unchanged. Only the drawings are ours, and they take every colour from the theme too: `src/ui/styles/index.css` lists which one is used for what. Try a change at 390 pixels and with the keyboard, in light and in dark.
 
+## Updates
+
+Renovate opens pull requests for new versions (`renovate.json`). What is in `shop` and `labs` waits for a tick on its dashboard first, because lessons show those files line by line: update the file, the lesson and the measurement together. Livery's copied components are not a package, so they are updated with the command above.
+
 ## Adding or changing a lesson
 
 The lessons are in `src/content/path/`, one file per stage, and `src/content/path.js` puts them in order. Copy the one that is most like yours. Its parts, in the order a reader meets them:
