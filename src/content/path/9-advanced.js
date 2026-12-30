@@ -190,25 +190,35 @@ spec:
       {
         q: 'Visitors get a 503. The pods’ log shows nothing for the last five minutes. What is likely?',
         of: [
-          ['The pods crash on every request', 'Then there would be something in the log, and rather a 502.'],
           [
-            'The proxy finds no ready pod, so nobody asks them',
-            'Yes. Look at the readiness probe, and at the list behind the Service.',
+            'The proxy has no ready pod to ask',
+            'Yes, so the pods never hear of it. Look at the readiness probe, and at the list behind the Service.',
           ],
-          ['The database is slow', 'That would show up as slow answers or 504.'],
+          ['The pods crash on every request they get', 'Then there would be something in the log, and rather a 502.'],
+          [
+            'The database is slow, and the pods wait for it',
+            'That would show up as slow answers or 504, and the pods would have started a request.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'A company moves from NGINX to Traefik. It uses Gateway API. What has to be rewritten?',
         of: [
-          ['All rules', 'That is what Gateway API was made to avoid.'],
           [
-            'Hardly anything: the routes stay, the controller changes',
-            'Yes. Special settings of one program are the exception, and behaviour in failures may differ. So test those.',
+            'Hardly anything, the routes stay',
+            'Yes. Only the controller changes. Special settings of one program are the exception, and behaviour in failures may differ. So test those.',
+          ],
+          [
+            'All rules, each has its own language',
+            'Their own files do look different. That is what Gateway API was made to avoid: both read the same routes.',
+          ],
+          [
+            'Nothing at all, both behave the same',
+            'The routes stay. What they do when a pod breaks can differ, so test that before you move.',
           ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -411,22 +421,29 @@ spec:
       {
         q: 'Three zones, and one of them may fail. How busy may the machines be on a normal day?',
         of: [
-          ['Up to 90%', 'With a third gone, the rest would need 135%.'],
           ['Up to about 60%', 'Yes. If a third is missing, 60% becomes 90%. Tight, and it works.'],
+          ['Up to about 90%', 'With a third gone, the rest would need 135%.'],
           ['100%, there are backups', 'Backups hold data. They do not serve visitors.'],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'CPU of the copies: 20%. Visitors wait for ten seconds. Will the autoscaler help?',
         of: [
-          ['Yes, it adds copies when it is slow', 'It looks at the CPU, and the CPU is bored.'],
           [
-            'No, the copies are waiting for something else, and it does not see that',
-            'Yes. More copies would even put more load on whatever they are waiting for.',
+            'No, it only sees an idle CPU',
+            'Yes. The copies are waiting for something else. More of them would even put more load on whatever they are waiting for.',
+          ],
+          [
+            'Yes, it adds copies when pages are slow',
+            'It looks at the CPU, and the CPU is bored. Nobody told it about slow pages.',
+          ],
+          [
+            'Yes, but only after a few minutes',
+            'It would be late if it reacted at all. At 20% CPU it rather takes copies away.',
           ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -664,23 +681,26 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
       {
         q: 'Which of these may you safely try again without a key?',
         of: [
-          ['“Charge 40 euros”', 'The first one may have gone through, and only the answer got lost.'],
           ['“Show me concert 1041”', 'Yes. Reading twice does no harm.'],
+          ['“Charge this card 40 euros”', 'The first one may have gone through, and only the answer got lost.'],
           ['“Send the ticket by email”', 'Then it arrives twice.'],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'An outage goes on although its cause has long been repaired. What usually ends it?',
         of: [
-          ['Waiting', 'It keeps itself alive.'],
           [
-            'Less load: turn some visitors away until the rest is served, then let them back in',
-            'Yes. The circle has to be broken. It feels wrong to turn people away in an outage, and it is often the only thing that works.',
+            'Turning some visitors away for a while',
+            'Yes. With less load the rest is served, and then you let them back in. The circle has to be broken. It feels wrong in an outage, and it is often the only thing that works.',
           ],
-          ['More copies of the shop', 'More copies ask more often. That feeds it.'],
+          [
+            'Waiting until everybody has been served once',
+            'Those who wait try again, so the work never gets less. It keeps itself alive.',
+          ],
+          ['Adding copies of the shop to share the work', 'More copies ask more often. That feeds it.'],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {

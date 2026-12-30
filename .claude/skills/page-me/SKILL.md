@@ -12,6 +12,7 @@ Asked for: $ARGUMENTS
 Start with `node bin/wakeful.mjs page <name>` or `page --level <n>` or just `page`, always with `--steps`. Show them the page and stop. From then on:
 
 - They say what they want to do, in commands or in plain words. You run it with `node bin/wakeful.mjs do "<command>"` and show what came back, untouched. `wait 30` lets time pass, `look` is the board.
+- If `page` says that one is still running, ask them: go on with it (`resume` shows it), or drop it (`--new`).
 - If an incident is already running in their browser, join that one instead. `look --typed` shows what they have tried, and `ask "<command>"` lets you look around without touching anything.
 - You do not know the cause. The answer is sealed until the incident is over, and that is on purpose: when you reason aloud, you are a colleague with the same evidence, and you may be wrong. Say how sure you are.
 - Before the first command that changes anything, get their hypothesis and how sure they are, and record it with `call`. Without arguments it lists the choices.

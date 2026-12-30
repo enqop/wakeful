@@ -181,23 +181,32 @@ export const FIVE = [
       {
         q: 'How do AWS, Kubernetes and Docker fit together?',
         of: [
-          ['They do the same job, you choose one', 'Each does a different one.'],
           [
-            'Docker packs the program, Kubernetes runs the packages, AWS rents out the computers',
+            'Docker packs, Kubernetes runs, AWS rents out computers',
             'Yes. That sentence explains most job adverts in this field.',
           ],
-          ['Docker runs AWS, which runs Kubernetes', 'The other way round, more or less.'],
+          [
+            'They do the same job, and a company chooses one of the three',
+            'Each does a different one, and most companies use all three together.',
+          ],
+          [
+            'Docker runs AWS, and AWS runs Kubernetes for you',
+            'AWS does run Kubernetes for you if you ask. But the computers come first, and Docker’s packages run on top.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'You started 40 machines for a test on Friday and forgot them. What happens?',
         of: [
-          ['AWS stops them when nobody uses them', 'It cannot know whether you need them.'],
           ['You pay for them all weekend', 'Yes. Everybody does this once. Set a budget alarm on your first day.'],
-          ['They are free until Monday', 'The clock never stops.'],
+          ['AWS stops them when nobody uses them', 'It cannot know whether you need them, so it leaves them on.'],
+          [
+            'You pay only for the hours of the test',
+            'You pay for the hours they are switched on, whether they work or not.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -379,20 +388,29 @@ export const FIVE = [
       {
         q: 'Your three machines run in one zone. What have you protected yourself against?',
         of: [
-          ['The loss of a machine', 'Yes, and not the loss of the zone. It costs almost nothing to spread them.'],
-          ['The loss of the zone', 'All three stand in it.'],
-          ['Both', 'Only if they are in different zones.'],
+          [
+            'The loss of a machine',
+            'Yes, and not the loss of the zone. Spreading them over three zones costs almost nothing.',
+          ],
+          ['The loss of a zone', 'All three stand in it. When it goes, all three go.'],
+          ['Both, a machine or a zone', 'Only if they stood in different zones.'],
         ],
         a: 0,
       },
       {
         q: 'A new program cannot reach the database. It does not get an error, it just hangs. What do you check first?',
         of: [
-          ['The password', 'A wrong password gives a clear error, at once.'],
-          ['The security group of the database', 'Yes. Silence means that somebody dropped the packets.'],
-          ['Whether the database is running', 'If it were stopped, others would complain too.'],
+          [
+            'The database’s security group',
+            'Yes. Silence means that somebody dropped the packets, and in AWS that is usually a security group that does not know the new program.',
+          ],
+          ['The password that the new program uses', 'A wrong password gives a clear error, at once.'],
+          [
+            'Whether the database is running at all',
+            'A machine without the program would refuse you at once. And if it were stopped, others would complain too.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -777,31 +795,34 @@ resource "aws_db_subnet_group" "private" {
         q: 'You wanted to change one tag. The plan says “1 to add, 1 to destroy”, and the thing to destroy is the database. What do you do?',
         of: [
           [
-            'Apply, Terraform knows best',
-            'It knows what the file says. It does not know that people’s tickets are in there.',
-          ],
-          [
-            'Stop, and find out which line forces it to be replaced',
+            'Stop, and find the line that causes it',
             'Yes. Some settings cannot be changed on a running thing, so Terraform would build a new, empty one. The plan marks that line with “forces replacement”.',
           ],
-          ['Apply quickly, before somebody notices', 'They would notice.'],
+          [
+            'Apply it, since only a tag was changed in the file',
+            'Then the plan would say “1 to change”. It says “destroy”, and that takes the data with it.',
+          ],
+          [
+            'Apply it, since the new one gets the old one’s data',
+            'Terraform does not carry data over. The new database is empty.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'Where does Terraform remember what it has built?',
         of: [
-          ['In the .tf files', 'There you write what you want.'],
           [
             'In its state file',
             'Yes. Lose it, and Terraform thinks that nothing exists. So teams keep it in a shared, locked place.',
           ],
+          ['In the `.tf` files', 'There you write what you want. They do not say what is there.'],
           [
-            'Nowhere, it asks AWS for everything',
-            'It asks about things it knows. Which ones those are stands in the state.',
+            'Nowhere, it asks AWS each time',
+            'It asks AWS about the things it knows. Which ones those are stands in the state.',
           ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {

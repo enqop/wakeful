@@ -257,26 +257,35 @@ http {
       {
         q: 'You have three copies behind a load balancer. The load balancer itself breaks. What happens?',
         of: [
-          ['Visitors reach the copies directly', 'They know only the address of the load balancer.'],
           [
-            'The shop is closed, although all copies are healthy',
-            'Yes. You moved the single point of failure. So load balancers come in pairs, or you rent one that somebody else keeps running.',
+            'The shop is closed',
+            'Yes, although all three copies are healthy. You moved the single point of failure. So load balancers come in pairs, or you rent one that somebody else keeps running.',
           ],
-          ['One of the copies takes over', 'The copies know nothing about it.'],
+          [
+            'Visitors reach the three copies directly',
+            'They know only the address of the load balancer. Nobody ever gave them the others.',
+          ],
+          [
+            'One of the copies takes over its work',
+            'The copies do not know that it exists, so they cannot replace it.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'A health check asks each copy every 30 seconds, and three wrong answers mean “dead”. A copy dies. For how long can visitors be sent there?',
         of: [
-          ['Not at all', 'Nobody knows yet that it is dead.'],
           [
             'Up to about 90 seconds',
             'Yes. Three questions, 30 seconds apart. Looking more often finds it sooner, and also reacts to every small hiccup.',
           ],
-          ['Until somebody repairs it', 'Finding out is what health checks are for.'],
+          [
+            'Not at all, the balancer sees it die',
+            'Nobody tells the balancer. Until the third wrong answer it believes that the copy is fine.',
+          ],
+          ['Until somebody repairs the copy', 'Finding out without a person is what health checks are for.'],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -533,25 +542,37 @@ spec:
         q: 'You delete a pod because it behaves strangely. A new one appears. A colleague says “Kubernetes ignored you”. What do you say?',
         of: [
           [
-            'It did what I asked, but I asked for six copies as well',
+            '“I also asked for six copies, and it keeps them”',
             'Yes. Deleting a pod changes what is there. It does not change what you want.',
           ],
-          ['I have to delete it faster', 'You will lose that race.'],
-          ['It is a bug', 'It is the whole point.'],
+          [
+            '“I was too slow, it has to be deleted faster”',
+            'You will lose that race. The order for six copies is still there.',
+          ],
+          [
+            '“That is a bug, a deleted pod should stay away”',
+            'It is the whole point. This is also what repairs the shop when a machine dies.',
+          ],
         ],
         a: 0,
       },
       {
         q: 'The shop has a bug that shows wrong prices. All six pods run it. Will Kubernetes notice?',
         of: [
-          ['Yes, it keeps the shop healthy', 'It knows only what you told it to look at.'],
           [
-            'No, six pods are running, as ordered',
-            'Yes. Kubernetes keeps programs running. Whether they are right is something you have to measure yourself.',
+            'No, all six pods are running',
+            'Yes. It keeps programs running, as ordered. Whether they do the right thing is something you have to measure yourself.',
           ],
-          ['Yes, but only after a restart', 'The new pods would have the same bug.'],
+          [
+            'Yes, it keeps checking that the shop is healthy',
+            'It checks only what you told it to check, and a page with a wrong price is still a page.',
+          ],
+          [
+            'Yes, but only when it starts the next new pod',
+            'The new pod would have the same bug, and it would look just as healthy.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -720,25 +741,34 @@ spec:
         q: 'A pod is `Pending` for ten minutes. Whose step has not happened?',
         of: [
           [
-            'The kubelet’s, it cannot start the container',
+            'The scheduler’s: it found no machine',
+            'Yes. `Pending` means that nobody has picked a machine yet. `kubectl describe pod` shows the reason.',
+          ],
+          [
+            'The kubelet’s: it cannot start the container',
             'It has not been asked yet. Then the state would be ContainerCreating or an image error.',
           ],
-          ['The scheduler’s, it found no machine', 'Yes. `kubectl describe pod` shows the reason.'],
-          ['The API server’s, it did not accept the file', 'Then there would be no pod to look at.'],
+          ['The API server’s: it did not accept the file', 'Then there would be no pod to look at.'],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: '`kubectl apply` answered “deployment.apps/shop created”. What do you know for certain?',
         of: [
-          ['The shop is running', 'Not yet. Perhaps it never will.'],
           [
             'Your wish has been written down',
-            'Yes, and only that. `kubectl rollout status deploy/shop` waits until it is true.',
+            'Yes, and only that. `kubectl rollout status deploy/shop` waits until it has come true.',
           ],
-          ['The image exists', 'Nobody has looked for it yet.'],
+          [
+            'The shop is running and can take visitors',
+            'Not yet. Perhaps it never will. `created` is about the order, not about the pods.',
+          ],
+          [
+            'The image was found and can be started',
+            'Nobody has looked for it yet. A typo in its name shows up later, on the machine.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -1055,14 +1085,20 @@ spec:
       {
         q: 'The shop cannot reach the database. What should its probes say?',
         of: [
-          ['Liveness no: restart it', 'A restart would not repair the database.'],
           [
-            'Liveness yes. It is alive, only its neighbour is not',
-            'Yes. Whether readiness should say no is a matter of debate: if all copies say no at once, nobody is left to show a friendly error page.',
+            'Liveness says yes, it is alive',
+            'Yes. Only its neighbour is not. Whether readiness should say no is a matter of debate: if all copies say no at once, nobody is left to show a friendly error page.',
           ],
-          ['Both no, to be safe', 'Now all copies restart in a circle while the database is trying to recover.'],
+          [
+            'Liveness says no, so that the shop is restarted',
+            'A restart does not repair the database. It only adds a shop that is starting up.',
+          ],
+          [
+            'Both say no, so that nothing wrong can be sold',
+            'Now all copies restart in a circle while the database is trying to recover.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'Pods come and go and change their address each time. How does another program find the shop?',
@@ -1071,8 +1107,11 @@ spec:
             'It asks for the name of the Service',
             'Yes. `http://shop` always works. The Service keeps the list of ready pods up to date.',
           ],
-          ['It remembers the pods’ addresses', 'They would be wrong after the next release.'],
-          ['It asks Docker', 'Docker knows only about one machine.'],
+          [
+            'It keeps a list of the pods’ addresses',
+            'The list would be wrong after the next release, and it would know nothing about pods that are not ready.',
+          ],
+          ['It asks Docker where the containers run', 'Docker knows only about its own machine, and pods run on many.'],
         ],
         a: 0,
       },

@@ -4,12 +4,10 @@
 
 import { start, tick, act } from '../engine/index.js';
 import { exec, clock } from '../shell/index.js';
+import { isSession, running } from './book.js';
 import { untilPaged, healthy, LIMIT, placeName, causeName } from './desk.js';
 
-export const isSession = (s) =>
-  s?.v === 1 && typeof s.id === 'string' && Number.isFinite(s.t) && Array.isArray(s.acts) && Array.isArray(s.typed);
-/** Is anybody still in it? An incident nobody has touched for two hours is not running any more. */
-export const running = (s, now = Date.now()) => isSession(s) && !s.over && now - s.at < 2 * 3600e3;
+export { isSession, running };
 
 export class Session {
   /** @param saved what `save()` returned earlier, or nothing for a new page */

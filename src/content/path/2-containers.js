@@ -272,23 +272,32 @@ CMD ["node", "shop.mjs"]
         q: 'You fixed a bug in the shop. How does the fix get into production?',
         of: [
           [
-            'Log in to the running container and edit the file',
+            'Build a new image, start new containers',
+            'Yes. The old image stays as it was, so you can also go back to it.',
+          ],
+          [
+            'Open the running container and edit the file there',
             'It would be gone with the next restart, and the other copies would never get it.',
           ],
           [
-            'Build a new image and start new containers from it',
-            'Yes. The old image stays as it was, so you can also go back to it.',
+            'Restart the containers, so that they load the fix',
+            'They start from the same image, with the same bug. The fix has to get into an image first.',
           ],
-          ['Restart the container', 'It starts from the same image, with the same bug.'],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'Every build takes six minutes, although you only change text. What do you look at in the Dockerfile?',
         of: [
-          ['The order of the lines', 'Yes. Something that changes often stands above something slow.'],
-          ['The number of lines', 'A few more lines cost nothing.'],
-          ['The last line', '`CMD` only says what to start. It does nothing during a build.'],
+          [
+            'The order of the lines',
+            'Yes. Something that changes often stands above something slow, so the slow part is done again every time.',
+          ],
+          [
+            'The number of lines',
+            'A few more lines cost nothing. What counts is how many of them have to be done again.',
+          ],
+          ['The last line, `CMD`', 'It only says what to start. It does nothing during a build.'],
         ],
         a: 0,
       },
@@ -603,14 +612,20 @@ volumes:
       {
         q: 'Two containers run on one machine. One is hacked, and the attacker finds a hole in the Linux kernel. What about the other container?',
         of: [
-          ['It is safe, containers are separate computers', 'They are not. They share one kernel.'],
           [
-            'It is in danger, because both use the same kernel',
-            'Yes. The walls are made by the kernel. This is why kernels are updated quickly, and why strangers’ code gets its own virtual machine.',
+            'It is in danger too',
+            'Yes. Both use the same kernel, and the kernel is what makes the walls between them. This is why kernels are updated quickly, and why strangers’ code gets its own virtual machine.',
           ],
-          ['It stops at once', 'Nothing stops by itself.'],
+          [
+            'It is safe, because each container is a computer of its own',
+            'They look like separate computers, and they are not. They share one kernel, and the hole is in exactly that part.',
+          ],
+          [
+            'It is stopped by Docker before anything can happen to it',
+            'Docker does not notice an attack, and it stops nothing by itself.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'A container is slow. Its log shows no errors and it never restarts. Which limit do you check first?',

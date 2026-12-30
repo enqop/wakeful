@@ -5,6 +5,7 @@ import { moodOf } from '../draw/frame.js';
 import { EXPERIMENTS, INCIDENTS, type Incident, LESSONS, PARTS, STAGES } from '../kit/content';
 import { Button, ButtonLink, cn } from '../kit/design';
 import { Band, Lead, Bird, type Mood, Mount, Out, place, Row, setMood } from '../kit/ui';
+import { waiting } from '../kit/review';
 import { rich, Say, Words } from '../kit/words';
 import { newLive, Trips, useAlarms, useBoard, useLive } from '../kit/world';
 import { begun, here } from './learn';
@@ -68,6 +69,7 @@ export function HomePage() {
     if (part) what.current?.scrollIntoView({ block: 'nearest' });
   }, [part]);
   const some = begun();
+  const [due] = useState(waiting);
   const next = place(here());
   return (
     <Words>
@@ -95,6 +97,15 @@ export function HomePage() {
                 {some ? 'The whole path' : 'See how it all connects'}
               </ButtonLink>
             </Row>
+            {due > 0 && (
+              <p>
+                <a className="link" href="#learn">
+                  {due === 1 ? 'One question from last time is' : `${Math.min(3, due)} questions from last time are`}{' '}
+                  waiting
+                </a>
+                . It takes a minute.
+              </p>
+            )}
           </div>,
         )}
         {put('controls', <Trips of={['node', 'pay', 'flush', 'surge']} live={live} className="grid-cols-2" />)}

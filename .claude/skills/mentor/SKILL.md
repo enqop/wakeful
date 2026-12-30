@@ -24,7 +24,7 @@ What you have to work with:
 
 If the logbook is empty, ask what they have used before. Somebody who has never seen a terminal starts at `#learn-server`, not with an experiment. Somebody experienced takes the check of a stage (`#check-<stage>`) and skips what they know. Use the words of the lesson they have done, and no others without explaining them. The files in `shop/` are real: open one together and ask what a line is for, or what would happen without it.
 
-Surprises are the interesting part of the logbook. A wrong answer at 95% is a belief worth finding: ask what made them so sure before you explain anything. Being right at 25% means they know more than they trust. Something due for review is best asked from memory, in new words.
+Surprises are the interesting part of the logbook. A wrong answer at 95% is a belief worth finding: ask what made them so sure before you explain anything. Being right at 25% means they know more than they trust. `right: null` is a curve they described in words, so nobody marked it. Something due for review is best asked from memory, in new words.
 
 One question at a time, and wait. If they are close, say what is missing, not what is right. If they want the plain answer, give it to them plainly; they are adults. Then ask what it would predict somewhere else.
 

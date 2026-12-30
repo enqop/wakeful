@@ -149,26 +149,35 @@ export const EIGHT = [
       {
         q: 'Errors began at 14:02. At 14:01 a harmless-looking change went out. You do not see how it could be the cause. What do you do?',
         of: [
-          ['Leave it, it cannot be that', 'In most outages, somebody has said this sentence.'],
           [
-            'Take it back anyway, and look at the numbers',
+            'Take it back, and look at the numbers',
             'Yes. It costs a minute, and either it helps or you have ruled something out.',
           ],
-          ['Ask its author to explain it first', 'Visitors are waiting for that explanation.'],
+          [
+            'Leave it, and look for something that fits better',
+            'In most outages, somebody has said this sentence about the change that did it.',
+          ],
+          [
+            'Ask its author to explain it before you touch it',
+            'Do ask, afterwards. Visitors are waiting for that explanation.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'You restarted a pod, and the errors are gone. Is the incident over?',
         of: [
-          ['Yes', 'Perhaps it was only one minute of luck.'],
           [
-            'Not before I have looked at the numbers for a few minutes and have an idea why it helped',
+            'Not yet. Watch the numbers, and find out why it helped',
             'Yes. What goes away by itself comes back by itself.',
           ],
-          ['Only when the manager says so', 'The visitors decide, and you can measure them.'],
+          [
+            'Yes. The errors are gone, and that is what was wrong',
+            'Perhaps it was only one minute of luck. You do not know what the restart changed.',
+          ],
+          ['Not before the manager has said that it is over', 'The visitors decide, and you can measure them.'],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -264,22 +273,23 @@ To do: canary for web. Owner: Mei. By 28 March.
       {
         q: 'Which “to do” is most likely to happen?',
         of: [
-          ['“Everybody should be more careful with releases”', 'Nobody can finish that, and nobody will.'],
           ['“Canary for web. Mei. By 28 March”', 'Yes. One thing, one person, one date.'],
-          ['“Improve quality”', 'How will you know when it is done?'],
+          ['“Everybody should be more careful with releases”', 'Nobody can finish that, and nobody will.'],
+          ['“Improve the quality of our releases this year”', 'How will you know when it is done, and who does it?'],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'An incident was over after three minutes and hardly anybody noticed. Is it worth writing about?',
         of: [
-          ['No, nothing happened', 'It nearly did.'],
+          ['Yes, half a page is enough', 'Yes. Near misses teach the same lesson for much less money.'],
+          ['No, nobody lost anything', 'Nobody did, this time. The same cause can last an hour next month.'],
           [
-            'Yes, if you can learn something from it, even half a page',
-            'Yes. Near misses teach the same lesson for much less money.',
+            'Only if the boss asks for it',
+            'The boss may never hear of it. The people who would learn from it are your own team.',
           ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {

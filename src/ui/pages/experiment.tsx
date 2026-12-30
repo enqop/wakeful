@@ -8,6 +8,7 @@ import { frame } from '../draw/frame.js';
 import { shown } from '../draw/terminal.js';
 import { after, type Experiment, experiment, knobsOf, needs, type Stage, stageOf, type World } from '../kit/content';
 import { Accordion, ActionButton, Button, ButtonLink, cn, Slider } from '../kit/design';
+import { Questions } from '../kit/questions';
 import { Answers, Band, calm, copy, Lead, Mount, Out, place, Row, Seg, SURE, useNewest, useThing } from '../kit/ui';
 import { rich, Say, Words } from '../kit/words';
 import { newBoard } from '../kit/world';
@@ -503,7 +504,6 @@ function Knobs({ e, twist }: { e: Experiment; twist: (k: Record<string, unknown>
 }
 
 function After({ e, res }: { e: Experiment; res: Run }) {
-  const [picked, pick] = useState<number | null>(null);
   const [cmd, setCmd] = useState(e.real[0][0]);
   const nxt = place(after(e.id)) || { name: 'The whole path', href: '#learn' };
   const [out, setOut] = useState(() => shown(res.w, cmd) as Element);
@@ -527,27 +527,7 @@ function After({ e, res }: { e: Experiment; res: Run }) {
           </div>
           <div className="quiz grid gap-4">
             <h2 className="type-heading">Same idea, new situation</h2>
-            <p className="text">
-              <Say>{e.quiz.q}</Say>
-            </p>
-            <Answers
-              label={e.quiz.q}
-              options={e.quiz.options}
-              picked={picked}
-              right={picked === null ? undefined : e.quiz.answer}
-              onPick={(k) => {
-                pick(k);
-                store.answered(e.id, k === e.quiz.answer);
-              }}
-            />
-            <p role="status" className="text">
-              {picked !== null && (
-                <>
-                  <strong>{picked === e.quiz.answer ? 'Yes. ' : 'No. '}</strong>
-                  {rich(e.quiz.why)}
-                </>
-              )}
-            </p>
+            <Questions list={[e.quiz]} done={([right]) => store.reviewed(e.id, right)} />
           </div>
         </div>
       </Band>

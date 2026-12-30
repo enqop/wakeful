@@ -11,7 +11,7 @@ import { PLACES, CAUSES } from '../content/incidents.js';
 import { LIMIT, whatIf, movesOf, damage, amount, judge, named, placeName, causeName, draft } from '../content/desk.js';
 import { byId } from '../content/experiments.js';
 import * as files from './files.js';
-import { amber, bold, dim, green, json, red, say, words, wrap } from './say.js';
+import { amber, bold, dim, green, json, red, say, typed, words, wrap } from './say.js';
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const since = (s) => `${s.clock}, ${mmss(s.w.t - s.paged)} since the page`;
@@ -65,20 +65,33 @@ export function drafts() {
 }
 
 export async function page(o) {
+  const open = files.session();
+  if (running(open) && !o.new) {
+    const was = files.find(open.file || open.id);
+    throw new Error(
+      open.by === 'browser'
+        ? `You are still in "${was?.title || open.id}", in the browser. Close it there, or start another one here with \`wakeful page --new\`.`
+        : `You are still in "${was?.title || open.id}". \`wakeful resume\` goes back to it, \`wakeful over --give-up\` closes it and shows the answer, \`wakeful page --new\` drops it.`,
+    );
+  }
   const inc = choose(o._[1], o.level);
   const file = /\.json$/.test(o._[1] || '') ? o._[1] : null;
   const s = new Session(inc);
   keep(s, file);
   opening(inc, s);
   if (process.stdin.isTTY && process.stdout.isTTY && !o.steps) return live(s, file);
+  const todo = [
+    ['wakeful look', 'the board'],
+    ['wakeful do "kubectl get pods"', 'run a command (`do help` lists them)'],
+    ['wakeful wait 30', 'let time pass'],
+    ['wakeful call <where> <what> 75', 'write down what you think it is, and how sure you are'],
+    ['wakeful hint', 'one of three'],
+    ['wakeful over', 'close it and look back'],
+  ];
   say(
     'Time stands still until you do something. Each command takes 5 seconds.',
     '',
-    '  wakeful look               the board',
-    '  wakeful do "kubectl get pods"    run a command (`wakeful do help` lists them)',
-    '  wakeful wait 30            let time pass',
-    '  wakeful call <where> <what> 75   write down what you think it is, and how sure you are',
-    '  wakeful over               close it and look back',
+    ...todo.map(([c, t]) => `  ${typed(c).padEnd(46)}${t}`),
   );
 }
 
@@ -144,6 +157,7 @@ function hypothesis(s, args) {
   return `Written down at ${s.clock}: ${placeName(a)}, ${causeName(b)}, ${conf}% sure. Change it whenever you learn something.`;
 }
 export function call(o) {
+  if (o._.length < 2) return say(LISTS());
   const { s, saved } = mine();
   say(hypothesis(s, o._.slice(1)));
   keep(s, saved.file);
@@ -180,7 +194,7 @@ function debrief(s, file, o = {}) {
   const nothing = damage(inc, whatIf(inc, [], to), paged, to);
   const verdict = named(inc, s.hyp);
   const moves = movesOf(s.acts).map((m) => ({ at: m.at, line: m.line, effect: judge(inc, s.acts, m, you, paged, to) }));
-  const f = files.postmortem(inc.id);
+  const f = s.over ? files.postmortem(inc.id, true) : files.postmortem(inc.id);
   if (!s.over) {
     s.over = true;
     keep(s, file);

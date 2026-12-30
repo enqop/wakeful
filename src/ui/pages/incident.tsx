@@ -15,9 +15,9 @@ import {
   named as judgedAs,
   placeName,
   play,
-  untilPaged,
   whatIf,
 } from '../../content/desk.js';
+import { Session } from '../../content/session.js';
 import { slice } from '../../engine/index.js';
 import { age, clock } from '../../shell/format.js';
 import { mmss } from '../draw/chart.js';
@@ -92,11 +92,12 @@ type Shift = {
   notes: [number, string][];
   typed: [number, string][];
 };
-function take(inc: Incident): Shift {
+/** A new page, or the one that was left open when the browser was closed. */
+function take(inc: Incident, saved: unknown = null): Shift {
+  const { w, acts, paged, healed, hyp, hints, notes, typed } = new Session(inc, saved as null) as World;
   const live = newLive(inc.scn, { speed: 1 });
-  untilPaged(live.w, inc as never);
-  live.f = frame(live.w) as unknown as Running['f'];
-  return { live, paged: live.w.t, hyp: null, hints: 0, healed: null, watching: false, notes: [], typed: [] };
+  Object.assign(live, { w, log: acts, f: frame(w) });
+  return { live, paged, hyp, hints, healed, watching: false, notes, typed } as Shift;
 }
 const share = (inc: Incident, s: Shift, over = false) => {
   const { hyp, hints, healed, notes, typed, paged, live } = s;
@@ -105,19 +106,46 @@ const share = (inc: Incident, s: Shift, over = false) => {
 
 export function IncidentPage({ id }: { id: string }) {
   const inc = incident(id) as Incident;
-  const [shift] = useState(() => take(inc));
+  const [left] = useState(() => {
+    const s = store.unfinished() as { id: string; t: number; paged: number } | null;
+    return s?.id === inc.id && s.t > s.paged ? s : null;
+  });
+  const [shift, setShift] = useState(() => take(inc));
   const [part, go] = useState<'brief' | 'room' | 'closed' | 'gaveup'>('brief');
-  useEffect(() => store.visit(`incident-${id}`), [id]);
+  useEffect(() => {
+    store.visit(`incident-${id}`);
+  }, [id]);
   // The button that was pressed is gone, so whoever uses the keyboard starts at the top of the next part.
   useEffect(() => {
     if (part !== 'brief') document.getElementById('main')?.focus({ preventScroll: true });
   }, [part]);
-  if (part === 'brief') return <Briefing inc={inc} shift={shift} take={() => go('room')} />;
+  if (part === 'brief')
+    return (
+      <Briefing
+        inc={inc}
+        shift={shift}
+        left={left && left.t - left.paged}
+        take={(on) => {
+          if (on) setShift(take(inc, left));
+          go('room');
+        }}
+      />
+    );
   if (part === 'room') return <Room inc={inc} s={shift} end={(closed) => go(closed ? 'closed' : 'gaveup')} />;
   return <Debrief inc={inc} s={shift} closed={part === 'closed'} />;
 }
 
-function Briefing({ inc, shift, take }: { inc: Incident; shift: Shift; take: () => void }) {
+function Briefing({
+  inc,
+  shift,
+  left,
+  take,
+}: {
+  inc: Incident;
+  shift: Shift;
+  left: number | null;
+  take: (on: boolean) => void;
+}) {
   const [mood, setMood] = useState<Mood>('calm');
   useEffect(() => {
     const t = setTimeout(() => setMood(inc.calm ? 'watch' : 'page'), 700);
@@ -148,9 +176,19 @@ function Briefing({ inc, shift, take }: { inc: Incident; shift: Shift; take: () 
             ? 'It is over when the thing they complain about has stopped happening.'
             : 'When visitors have been fine for 45 seconds, it is over.'}
         </p>
+        {left !== null && (
+          <p className="text">
+            You left this one open, {mmss(left)} after the page. Everything you did is still there.
+          </p>
+        )}
         <Row>
-          <Button size="lg" onClick={take}>
-            Take the page
+          {left !== null && (
+            <Button size="lg" onClick={() => take(true)}>
+              Go on where you were
+            </Button>
+          )}
+          <Button size="lg" variant={left === null ? 'default' : 'outline'} onClick={() => take(false)}>
+            {left === null ? 'Take the page' : 'Start again'}
           </Button>
           <ButtonLink size="lg" variant="outline" href="#incidents">
             Not now
@@ -226,7 +264,9 @@ function Room({ inc, s, end }: { inc: Incident; s: Shift; end: (closed: boolean)
     }
   });
   // biome-ignore lint/correctness/useExhaustiveDependencies: a chart that was just chosen is still empty
-  useEffect(() => draw(), [third]);
+  useEffect(() => {
+    draw();
+  }, [third]);
   const stop = useNewest(end);
   useEffect(() => {
     live.onstep = (w) => {
@@ -501,7 +541,9 @@ function Debrief({ inc, s, closed }: { inc: Incident; s: Shift; closed: boolean 
   });
   const [off, setOff] = useState<Move[]>([]);
   const [text, setText] = useState(B.draft);
-  useEffect(() => scrollTo(0, 0), []);
+  useEffect(() => {
+    scrollTo(0, 0); // in braces: newer browsers return a promise here, which React would call when the page closes
+  }, []);
   const without = useMemo(() => {
     if (!off.length) return null;
     const log = live.log.filter((a) => !off.some((m) => m.acts.includes(a)));

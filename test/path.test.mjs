@@ -10,7 +10,7 @@ import { INCIDENTS } from '../src/content/incidents.js';
 import { WORDS, SPELLINGS } from '../src/content/words.js';
 import { defaults, filled, lines, noteFor, added } from '../src/content/files.js';
 import { TOGETHER } from '../src/content/path/8-on-call.js';
-import { fresh, merge, review, isBook } from '../src/content/book.js';
+import { answered, clean, due, fresh, merge, review, isBook } from '../src/content/book.js';
 import { fill, untilPaged } from '../src/content/desk.js';
 import { start, tick, act, avg } from '../src/engine/index.js';
 import { exec } from '../src/shell/index.js';
@@ -244,15 +244,74 @@ test('a lesson’s question comes back, and it is a different one', () => {
   const b = question('learn-docker', 1);
   assert.notEqual(a.q, b.q);
   assert.equal(question('check-cloud', 1).options.length > 1, true);
-  assert.equal(question('one-in-ten'), null);
+  assert.equal(question('one-in-ten').hash, 'one-in-ten');
+  assert.equal(question('learn-docker/1', 0).q, b.q);
   assert.equal(question('learn-nothing'), null);
   for (const [i] of a.options.entries()) assert.ok(a.why(i));
+});
+
+test('every answer to a question says why, and the right one does not stand out', () => {
+  const sets = {
+    lessons: LESSONS.flatMap((l) => l.check),
+    checks: STAGES.flatMap((s) => s.check),
+    experiments: EXPERIMENTS.map((e) => e.quiz),
+  };
+  for (const [name, list] of Object.entries(sets)) {
+    for (const c of list) {
+      assert.ok(c.of.length > 1 && c.of[c.a], c.q);
+      for (const [option, why] of c.of) assert.ok(option && why.length > 3, `${c.q} ${option}`);
+      assert.ok(
+        c.of.every(([, why], i) => i === c.a || why.length > 12),
+        `${c.q}: a wrong answer without a reason`,
+      );
+    }
+    // Whoever knows nothing picks the longest one. That must not work.
+    const longest = list.filter((c) => c.of.every(([x], i) => i === c.a || x.length < c.of[c.a][0].length));
+    assert.ok(longest.length <= list.length / 3, `${name}: the right answer is the longest ${longest.length} times`);
+    for (let at = 0; at < 3; at++)
+      assert.ok(list.filter((c) => c.a === at).length < list.length / 2, `${name}: too often in place ${at}`);
+  }
+});
+
+test('missed questions come back tomorrow, and practice before that does not count as remembering', () => {
+  const day = 86400e3;
+  const b = fresh();
+  answered(b, 'learn-copies', [true, false], false, 0);
+  assert.deepEqual(due(b, 0), []);
+  assert.deepEqual(due(b, day), ['learn-copies/1']);
+  review(b, 'learn-copies/1', true, { now: day, conf: 75 });
+  assert.equal(b.quiz['learn-copies/1'].due, 4 * day);
+  review(b, 'learn-copies/1', true, { now: 2 * day });
+  assert.deepEqual([b.quiz['learn-copies/1'].step, b.quiz['learn-copies/1'].due], [1, 4 * day]);
+  // All right: one of them comes back anyway. And two from one place do not follow each other.
+  answered(b, 'learn-docker', [true, true], true, 0);
+  assert.equal(due(b, 3 * day).length, 1);
+  answered(b, 'check-cloud', [false, false, true, true], false, 0);
+  assert.notEqual(due(b, 9 * day)[0].split('/')[0], due(b, 9 * day)[1].split('/')[0]);
+});
+
+test('a damaged logbook loses its damaged entries and nothing else', () => {
+  const good = { id: 'knee', at: 1, conf: 50, right: true };
+  const b = clean({
+    v: 1,
+    preds: [null, {}, { id: 'x' }, good],
+    quiz: { 'learn-git': null, 'learn-dns': 7, leak: { at: 1, right: true, due: 2, step: 1 } },
+    incidents: [null, { id: 'x', at: 2, healed: true }, { id: 'y', at: 3, healed: false, secs: null }],
+    said: { git: { text: {}, at: 1 }, dns: { text: 'x', at: 1 } },
+    here: 'learn-git',
+  });
+  assert.deepEqual(b.preds, [good]);
+  assert.deepEqual(
+    [Object.keys(b.quiz), b.incidents.length, Object.keys(b.said), b.here],
+    [['leak'], 1, ['dns'], undefined],
+  );
+  for (const x of [null, 3, [], {}, { v: 2 }, { v: 1, preds: {} }]) assert.equal(clean(x), null);
 });
 
 test('two logbooks merge, with what you wrote and where you were', () => {
   const a = { ...fresh(), said: { docker: { text: 'old', at: 1 } }, here: { hash: 'learn-git', at: 5 } };
   const b = { ...fresh(), said: { docker: { text: 'new', at: 2 }, git: { text: 'x', at: 1 } } };
-  review(b, 'learn-docker', true, 0);
+  review(b, 'learn-docker', true, { now: 0 });
   const m = merge(a, b);
   assert.equal(m.said.docker.text, 'new');
   assert.equal(m.said.git.text, 'x');

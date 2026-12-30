@@ -1,21 +1,25 @@
 // One page, several views. The part after # names the view.
 
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Component, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { experiment, incident, lesson, OLD, stage } from './kit/content';
-import { ColorModeButton, SiteHeader, Toaster } from './kit/design';
-import { Bird } from './kit/ui';
-import { DoorPage } from './pages/door';
-import { ExperimentPage } from './pages/experiment';
+import { ColorModeButton, SiteHeader, Toaster, toast } from './kit/design';
+import { Band, Bird } from './kit/ui';
 import { HomePage } from './pages/home';
-import { IncidentPage } from './pages/incident';
 import { CheckPage, LearnPage } from './pages/learn';
-import { LessonPage } from './pages/lesson';
-import { ExperimentsPage, IncidentsPage } from './pages/lists';
-import { LogbookPage } from './pages/logbook';
-import { MapPage } from './pages/map';
-import { RequestPage } from './pages/request';
-import { SandboxPage } from './pages/sandbox';
-import { WordsPage } from './pages/words';
+import { ontrouble } from './store.js';
+
+// The first page and the path come at once. The others load when they are opened.
+const DoorPage = lazy(() => import('./pages/door').then((m) => ({ default: m.DoorPage })));
+const ExperimentPage = lazy(() => import('./pages/experiment').then((m) => ({ default: m.ExperimentPage })));
+const IncidentPage = lazy(() => import('./pages/incident').then((m) => ({ default: m.IncidentPage })));
+const LessonPage = lazy(() => import('./pages/lesson').then((m) => ({ default: m.LessonPage })));
+const ExperimentsPage = lazy(() => import('./pages/lists').then((m) => ({ default: m.ExperimentsPage })));
+const IncidentsPage = lazy(() => import('./pages/lists').then((m) => ({ default: m.IncidentsPage })));
+const LogbookPage = lazy(() => import('./pages/logbook').then((m) => ({ default: m.LogbookPage })));
+const MapPage = lazy(() => import('./pages/map').then((m) => ({ default: m.MapPage })));
+const RequestPage = lazy(() => import('./pages/request').then((m) => ({ default: m.RequestPage })));
+const SandboxPage = lazy(() => import('./pages/sandbox').then((m) => ({ default: m.SandboxPage })));
+const WordsPage = lazy(() => import('./pages/words').then((m) => ({ default: m.WordsPage })));
 
 const NAV = [
   { href: '#learn', label: 'Learn' },
@@ -50,9 +54,51 @@ function route(id: string): Route {
   if (I) return { title: I.title, nav: 'incidents', page: <IncidentPage id={I.id} /> };
   const E = experiment(id);
   if (E) return { title: E.title, nav: 'experiments', page: <ExperimentPage id={id} /> };
-  return PAGES[id] || { nav: '', page: <HomePage /> };
+  if (Object.hasOwn(PAGES, id)) return PAGES[id];
+  if (id !== 'home') return { title: 'Not here', nav: '', page: <Lost title="There is no page with this address." /> };
+  return { nav: '', page: <HomePage /> };
 }
-const address = () => decodeURIComponent(location.hash.slice(1)) || 'home';
+const address = () => {
+  try {
+    return decodeURIComponent(location.hash.slice(1)) || 'home';
+  } catch {
+    return location.hash; // not a real address, so it finds nothing
+  }
+};
+
+function Lost({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <Band className="grid justify-items-start gap-4 py-16">
+      <h1 className="type-title">{title}</h1>
+      {children}
+      <p className="text">
+        <a className="link" href="#learn">
+          Go to the path
+        </a>{' '}
+        or{' '}
+        <a className="link" href="#home">
+          to the first page
+        </a>
+        .
+      </p>
+    </Band>
+  );
+}
+/** If a page breaks, the rest of the site and the logbook go on. */
+class Safe extends Component<{ children: ReactNode }, { broken: boolean }> {
+  state = { broken: false };
+  static getDerivedStateFromError = () => ({ broken: true });
+  render() {
+    if (!this.state.broken) return this.props.children;
+    return (
+      <Lost title="This page broke.">
+        <p className="text">
+          That is our mistake, not yours. Your logbook is safe. Loading the page again often helps.
+        </p>
+      </Lost>
+    );
+  }
+}
 
 export function App() {
   // The number makes a page start afresh, also when the address stays the same.
@@ -63,6 +109,13 @@ export function App() {
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
+  useEffect(
+    () =>
+      ontrouble(() =>
+        toast.error('This browser is not saving your logbook. Copy it from the Logbook page before you leave.'),
+      ),
+    [],
+  );
   const { title, nav, page } = route(id);
   useEffect(() => {
     document.title = title ? `${title} · Wakeful` : 'Wakeful';
@@ -95,7 +148,9 @@ export function App() {
         }
       />
       <main id="main" ref={main} tabIndex={-1} key={turn}>
-        {page}
+        <Safe>
+          <Suspense fallback={<div className="min-h-dvh" />}>{page}</Suspense>
+        </Safe>
       </main>
       <footer data-tone="desk" className="band type-small flex flex-wrap justify-between gap-x-7 gap-y-1 py-6">
         <span>Wakeful. Nightjar and everyone who works there are made up.</span>

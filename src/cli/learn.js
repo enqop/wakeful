@@ -1,6 +1,5 @@
 // Experiments, the logbook, and free play with the simulator.
 
-import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { ACTIONS, run, slice } from '../engine/index.js';
 import { exec, clock } from '../shell/index.js';
@@ -20,8 +19,8 @@ const experiment = (id) => {
   return e;
 };
 const plain = (e, r, key) => slice(r.w, key, 0, e.secs);
-const settings = (o) =>
-  Object.fromEntries(
+const settings = (o, e) => {
+  const set = Object.fromEntries(
     []
       .concat(o.set || [])
       .flatMap((x) => x.split(','))
@@ -30,6 +29,14 @@ const settings = (o) =>
         return [k, v === 'true' ? true : v === 'false' ? false : Number.isNaN(Number(v)) ? v : Number(v)];
       }),
   );
+  const known = Object.keys(e.knobs || {});
+  const odd = Object.keys(set).find((k) => !known.includes(k));
+  if (odd !== undefined)
+    throw new Error(
+      `"${odd}" is not a knob of ${e.id}. ${known.length ? `There is: ${known.map((k) => `${k} (${e.knobs[k].of.join(', ')})`).join('; ')}.` : 'It has none.'}`,
+    );
+  return set;
+};
 
 /** Done, for each place on the path. */
 function progress(b) {
@@ -93,6 +100,7 @@ export function teach(o) {
   const real = []
     .concat(l.bench || [])
     .map((x) => ({ file: x.file, about: x.lead, versions: x.rungs.map((r) => ({ name: r.name, why: r.why })) }));
+  if (b.here?.hash !== `learn-${l.id}`) files.keepBook({ ...b, here: { hash: `learn-${l.id}`, at: Date.now() } });
   if (o.json)
     return json({
       id: l.id,
@@ -122,7 +130,7 @@ export function teach(o) {
   say(
     words(`${l.explain.q} Say it aloud. Then compare: ${l.explain.points.join('; ')}.`),
     '',
-    dim(`With pictures: wakeful start, then #learn-${l.id}`),
+    dim(`With pictures, and with questions to check yourself: wakeful start, then #learn-${l.id}`),
   );
 }
 
@@ -130,6 +138,15 @@ const ask = (e) => {
   const p = e.predict;
   say('', bold(e.title), '', words(e.scene), '', words(e.ask), '');
   if (p.type === 'choice') p.options.forEach((x, i) => say(`  ${i + 1}  ${x}`));
+  if (e.knobs)
+    say(
+      '',
+      dim(
+        `Afterwards you can change it: wakeful sim ${e.id} --set ${Object.entries(e.knobs)
+          .map(([k, v]) => `${k}=${v.of.at(-1)}`)
+          .join(' or ')}`,
+      ),
+    );
   if (p.type === 'number') say(`  A number of ${p.unit}, between ${p.min} and ${p.max}.`);
 };
 function answer(e, r) {
@@ -181,7 +198,7 @@ export function show(o) {
             : 'a curve',
       whatHappened: e.tell(r),
       why: e.why,
-      quiz: e.quiz,
+      quiz: { q: e.quiz.q, options: e.quiz.of.map(([x, why]) => ({ option: x, why })), answer: e.quiz.of[e.quiz.a][0] },
       knobs: Object.fromEntries(Object.entries(e.knobs || {}).map(([k, v]) => [k, { label: v.label, of: v.of }])),
       real: e.real,
     });
@@ -240,11 +257,9 @@ export async function attempt(o) {
     '',
     `You said: ${said}${p.type === 'number' ? ` ${p.unit}` : ''}, ${sure}% sure. ${right === null ? 'Compare it with this:' : right ? green('You called it.') : red('It surprised you.')}`,
   );
-  // A curve in words cannot be marked fairly, so it does not count for or against you.
-  if (right !== null) {
-    b.preds.push({ id: e.id, type: p.type, conf: sure, right, said, first: !again, at: Date.now() });
-    files.keepBook(b);
-  }
+  // A curve in words cannot be marked fairly. It is kept, with `right: null`, and counts neither for nor against you.
+  b.preds.push({ id: e.id, type: p.type, conf: sure, right, said, first: !again, at: Date.now() });
+  files.keepBook(b);
   answer(e, r);
 }
 
@@ -254,7 +269,7 @@ export function log(o) {
   const f = firsts(b).filter((p) => byId(p.id));
   const over = overconfidence(cal);
   const back = due(b)
-    .map((id) => [id, byId(id)?.quiz.q || question(id, b.quiz[id].step)?.q])
+    .map((id) => [id, question(id, b.quiz[id].step)?.q])
     .filter(([, q]) => q);
   const taught = LESSONS.filter((l) => b.quiz[`learn-${l.id}`]);
   if (o.json)
@@ -315,9 +330,7 @@ export function sim(o) {
         .join(', ')}`,
     );
   const e = byId(name);
-  const f = e
-    ? { scn: e.scn({ ...defaults(e), ...settings(o) }), secs: e.secs }
-    : JSON.parse(readFileSync(name === '-' ? 0 : name, 'utf8'));
+  const f = e ? { scn: e.scn({ ...defaults(e), ...settings(o, e) }), secs: e.secs } : files.load(name);
   const scn = f.scn || f;
   const bad = [...(scn.setup || []), ...(scn.events || [])].find((a) => !ACTIONS.includes(a.do));
   if (bad) throw new Error(`"${bad.do}" is not something that can happen here. One of: ${ACTIONS.join(', ')}`);

@@ -36,7 +36,11 @@ const reply =
   };
 const failed = (send, e) =>
   send(
-    ['ENOENT', 'EISDIR'].includes(e.code) ? 404 : e instanceof SyntaxError || e instanceof URIError ? 400 : 500,
+    ['ENOENT', 'EISDIR'].includes(e.code)
+      ? 404
+      : e instanceof SyntaxError || e instanceof URIError || e.code === 'ERR_INVALID_URL'
+        ? 400
+        : 500,
     'Not found',
   );
 
@@ -54,7 +58,7 @@ export async function api(req, res) {
     // Only this page may write: a form on another site cannot send JSON.
     const from = req.headers.origin;
     if (
-      (from && new URL(from).host !== req.headers.host) ||
+      (from && !(URL.canParse(from) && new URL(from).host === req.headers.host)) ||
       !/^application\/json/.test(req.headers['content-type'] || '')
     )
       return send(403, 'no');

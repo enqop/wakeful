@@ -3,8 +3,8 @@ import type { Question } from './content';
 import { Answers } from './ui';
 import { rich } from './words';
 
-/** Questions one below the other. `done` is called with the number of right ones when all are answered. */
-export function Questions({ list, done }: { list: Question[]; done: (right: number) => void }) {
+/** Questions one below the other. `done` is told how each of them went, once all are answered. */
+export function Questions({ list, done }: { list: Question[]; done: (rights: boolean[]) => void }) {
   const [said, say] = useState<Record<number, number>>({});
   return (
     <ol className="asks grid gap-9">
@@ -21,12 +21,14 @@ export function Questions({ list, done }: { list: Question[]; done: (right: numb
               onPick={(n) => {
                 const next = { ...said, [i]: n };
                 say(next);
-                if (Object.keys(next).length === list.length) done(list.filter((q, j) => next[j] === q.a).length);
+                if (Object.keys(next).length === list.length) done(list.map((q, j) => next[j] === q.a));
               }}
             />
             <div role="status" className="grid gap-2">
               {k !== undefined && <p>{rich(c.of[k][1])}</p>}
-              {k !== undefined && k !== c.a && <p>{rich(c.of[c.a][1].replace(/^Yes[.:,] /, ''))}</p>}
+              {k !== undefined && k !== c.a && (
+                <p>{rich(c.of[c.a][1].replace(/^Yes[.:,] (.)/, (_, x) => x.toUpperCase()))}</p>
+              )}
             </div>
           </li>
         );

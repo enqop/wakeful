@@ -38,7 +38,7 @@ export function shows(tool, input, cwd = root) {
     // Searches through everything, and history with contents.
     return (
       /\bgit\s+(grep|show|diff|log\s.*(-p|--patch))\b|\brg\b|\bgrep\s+(-\w*[rR]|--recursive)/.test(c) &&
-      !/bin\/wakeful\.mjs/.test(c)
+      !/bin\/wakeful\.mjs|\bwakeful (do|ask)\b/.test(c)
     );
   }
   return false;

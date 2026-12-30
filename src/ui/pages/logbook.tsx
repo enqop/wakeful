@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { firsts as firstTries, overconfidence } from '../../content/book.js';
-import { EXPERIMENTS, experiment, INCIDENTS, incident, LESSONS, lesson, question } from '../kit/content';
+import { EXPERIMENTS, experiment, INCIDENTS, incident, LESSONS, lesson } from '../kit/content';
 import {
   ActionButton,
   AlertDialog,
@@ -23,8 +23,8 @@ import {
   Textarea,
   toast,
 } from '../kit/design';
-import { Answers, Band, copy, Lead, Opening, Row, useBook } from '../kit/ui';
-import { rich } from '../kit/words';
+import { Review, waiting } from '../kit/review';
+import { Band, copy, Lead, Opening, Row, useBook } from '../kit/ui';
 import * as store from '../store.js';
 
 const day = (t: number) => new Date(t).toLocaleDateString('en', { day: 'numeric', month: 'short' });
@@ -73,48 +73,9 @@ function Dial({ of: cal }: { of: Cal }) {
   );
 }
 
-/** The question behind an entry: from an experiment, a lesson or a stage. */
-function questionOf(id: string, step: number) {
-  const e = experiment(id);
-  return e
-    ? { q: e.quiz.q, options: e.quiz.options, answer: e.quiz.answer, why: () => e.quiz.why, title: e.title, hash: id }
-    : question(id, step);
-}
-
-function Due({ id, step }: { id: string; step: number }) {
-  const [q] = useState(() => questionOf(id, step)); // answering changes the step, and with it the next question
-  const [picked, pick] = useState<number | null>(null);
-  if (!q) return null;
-  return (
-    <div className="grid content-start gap-3">
-      <p className="type-lead">{rich(q.q)}</p>
-      <Answers
-        label={q.q}
-        options={q.options}
-        picked={picked}
-        right={picked === null ? undefined : q.answer}
-        onPick={(k) => {
-          pick(k);
-          store.answered(id, k === q.answer);
-        }}
-      />
-      {picked !== null && <p role="status">{rich(q.why(picked))}</p>}
-      <p className="type-small">
-        <a className="link" href={`#${q.hash}`}>
-          {q.title}
-        </a>
-      </p>
-    </div>
-  );
-}
-
 export function LogbookPage() {
   const b = useBook();
-  const [due] = useState(() =>
-    (store.due() as string[])
-      .filter((id) => questionOf(id, b.quiz[id].step))
-      .map((id) => [id, b.quiz[id].step] as const),
-  );
+  const [due] = useState(waiting);
   const [paste, setPaste] = useState('');
   const [wrong, setWrong] = useState('');
   const cal = store.calibration() as Cal;
@@ -142,8 +103,8 @@ export function LogbookPage() {
       href: `#${p.id}`,
       name: experiment(p.id)?.title,
       sure: `${p.conf}%`,
-      ok: p.right,
-      how: p.right ? 'You called it' : 'It surprised you',
+      ok: !!p.right,
+      how: p.right ? 'You called it' : p.right === null ? 'Said in words' : 'It surprised you',
     })),
     ...b.incidents
       .filter((x) => incident(x.id))
@@ -170,44 +131,41 @@ export function LogbookPage() {
           <Lead>Every prediction you make is written down here, with how sure you were. It fills up as you go.</Lead>
         )}
       </Opening>
-      {due.length > 0 && (
+      {due > 0 && (
         <Band tone="desk">
-          <h2 className="type-title">
-            {due.length === 1 ? 'One question is due again' : `${due.length} questions are due again`}
-          </h2>
+          <h2 className="type-title">{due === 1 ? 'One question is due again' : `${due} questions are due again`}</h2>
           <p className="text mt-3 mb-7">
             You answered these a while ago. Answering from memory, just as it starts to fade, is what makes it stay.
           </p>
-          <div className="dues grid grid-cols-1 gap-x-10 gap-y-9 lg:grid-cols-2">
-            {due.slice(0, 4).map(([id, step]) => (
-              <Due key={id} id={id} step={step} />
-            ))}
+          <Review />
+        </Band>
+      )}
+      {n > 0 && (
+        <Band>
+          <div className="two items-center [--left:6fr] [--right:5fr]">
+            <div className="grid gap-4">
+              <h2 className="type-title">Do you know what you know?</h2>
+              <p className="text">
+                {over === null
+                  ? 'After about five predictions, this shows whether you know what you know.'
+                  : over > 0.12
+                    ? 'You are surer than you should be. In an incident, that is what makes people restart the wrong thing.'
+                    : over < -0.12
+                      ? 'You know more than you give yourself credit for. Say it aloud sooner.'
+                      : 'When you say you are sure, you can be believed. That is rarer than knowing the answers.'}
+              </p>
+              <p className="type-small max-w-[60ch] text-muted-foreground">
+                On the diagonal, 75% sure means right three times in four. Below it you were too sure, above it too
+                modest. The number in each dot is how many answers it stands for: predictions, incidents and questions
+                that came back.
+              </p>
+            </div>
+            <div className="paper">
+              <Dial of={cal} />
+            </div>
           </div>
         </Band>
       )}
-      <Band>
-        <div className="two items-center [--left:6fr] [--right:5fr]">
-          <div className="grid gap-4">
-            <h2 className="type-title">Do you know what you know?</h2>
-            <p className="text">
-              {over === null
-                ? 'After about five predictions, this shows whether you know what you know.'
-                : over > 0.12
-                  ? 'You are surer than you should be. In an incident, that is what makes people restart the wrong thing.'
-                  : over < -0.12
-                    ? 'You know more than you give yourself credit for. Say it aloud sooner.'
-                    : 'When you say you are sure, you can be believed. That is rarer than knowing the answers.'}
-            </p>
-            <p className="type-small max-w-[60ch] text-muted-foreground">
-              On the diagonal, 75% sure means right three times in four. Below it you were too sure, above it too
-              modest. The number in each dot is how many predictions it stands for{n ? '' : '. There are none yet'}.
-            </p>
-          </div>
-          <div className="paper">
-            <Dial of={cal} />
-          </div>
-        </div>
-      </Band>
       {said.length > 0 && (
         <Band>
           <h2 className="type-title">In your own words</h2>
@@ -219,6 +177,7 @@ export function LogbookPage() {
               .sort((p, q) => q[1].at - p[1].at)
               .map(([id, x]) => (
                 <blockquote key={id} className="border-input border-s-4 ps-4">
+                  {x.before && <p className="text text-muted-foreground">At first: {x.before}</p>}
                   <p className="text">{x.text}</p>
                   <footer className="type-small mt-1 text-muted-foreground">
                     {day(x.at)},{' '}
@@ -318,7 +277,7 @@ export function LogbookPage() {
                 setPaste('');
                 toast.success('Added to your logbook');
               } catch {
-                setWrong('That does not look like an Wakeful logbook.');
+                setWrong('That does not look like a Wakeful logbook.');
               }
             }}
           >

@@ -1,5 +1,7 @@
 // Printing for people. Colour only where it can be seen, words wrapped to the window.
 
+import { basename } from 'node:path';
+
 const on = process.stdout.isTTY && !process.env.NO_COLOR;
 const ink = (n) => (s) => (on ? `\x1b[${n}m${s}\x1b[0m` : String(s));
 export const bold = ink(1);
@@ -31,11 +33,14 @@ export const words = (text, pad) =>
   wrap(text, pad)
     .replace(/\*\*([^*]+)\*\*/g, (_, x) => bold(x))
     .replace(/`([^`]+)`/g, (_, x) => (on ? bold(x) : `\`${x}\``));
-export const say = (...xs) => console.log(xs.join('\n'));
+/** The texts say “wakeful do”. Most people have not installed it, so they get the command they can really type. */
+const called = basename(process.argv[1] || '') === 'wakeful' ? 'wakeful' : 'node bin/wakeful.mjs';
+export const typed = (text) => String(text).replace(/(?<![\w/@.])wakeful (?=[a-z<])/g, `${called} `);
+export const say = (...xs) => console.log(typed(xs.join('\n')));
 export const json = (x) => console.log(JSON.stringify(x, null, 2));
 
 /** ['do', 'x', '--every', '30', '--json'] -> { _: ['do', 'x'], every: '30', json: true } */
-export function options(argv, flags = []) {
+export function options(argv, flags = [], known = null) {
   const o = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const m = /^--([a-z-]+)(?:=(.*))?$/s.exec(argv[i]);
@@ -44,5 +49,10 @@ export function options(argv, flags = []) {
     else if (flags.includes(m[1]) || i + 1 >= argv.length) o[m[1]] = true;
     else o[m[1]] = argv[++i];
   }
+  const odd = known && Object.keys(o).find((k) => k !== '_' && !known.includes(k));
+  if (odd)
+    throw new Error(
+      `There is no option --${odd} here.${known.length ? ` You can use: ${known.map((k) => `--${k}`).join(', ')}.` : ''}`,
+    );
   return o;
 }

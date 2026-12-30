@@ -11,7 +11,7 @@ Drafts so far:
 
 Which one: $ARGUMENTS
 
-If the one they mean is not there, `node bin/wakeful.mjs over` writes one with the timeline filled in, for the last incident, also when it was played in the browser. If the parts in their own words are still empty, ask them to write those first: writing is where the thinking happens, and it cannot be delegated.
+A second try at the same incident ends in `-2`. If the one they mean is not there, `node bin/wakeful.mjs over` writes one with the timeline filled in, for the last incident, also when it was played in the browser. If the parts in their own words are still empty, ask them to write those first: writing is where the thinking happens, and it cannot be delegated.
 
 `node bin/wakeful.mjs over --json` has the facts of the last incident: what each move did, tested by replaying the incident without it, what they believed and when, and what it really was. Check the draft against them.
 

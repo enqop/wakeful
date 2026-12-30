@@ -152,7 +152,7 @@ export type Experiment = {
   tell: (run: World) => string;
   why: string[];
   real: [string, string][];
-  quiz: { q: string; options: string[]; answer: number; why: string };
+  quiz: Question;
   more?: [string, string];
 };
 export type Incident = {

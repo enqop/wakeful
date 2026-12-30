@@ -164,26 +164,35 @@ export const FOUR = [
       {
         q: 'catalog is down. Which of these still works?',
         of: [
-          ['Everything, they are separate', 'web asks catalog for every event page.'],
-          ['Whatever does not need catalog', 'Yes. So you draw a map of who needs whom, before you need it.'],
-          ['Nothing at all', 'Emails, for example, are sent as usual.'],
+          [
+            'Whatever does not need catalog',
+            'Yes. Emails that wait in the queue are sent as usual, for example. So draw the map of who needs whom before you need it.',
+          ],
+          [
+            'Everything else, since they are separate programs',
+            'They are separate, and they ask each other. web needs catalog for every event page.',
+          ],
+          [
+            'Nothing at all, since they are one shop',
+            'Some parts never ask catalog. The worker goes on sending emails, for example.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'Four programs in a row are needed for one page. Each works 99.9% of the time. And the page?',
         of: [
-          ['99.9%', 'Only if they always failed at the same moment.'],
           [
             'A little worse, about 99.6%',
             'Yes. Every program that is needed adds its own bad moments. More pieces means more to go wrong.',
           ],
+          ['The same, 99.9%, as each has it', 'Only if all four always failed at the same moment.'],
           [
-            'Better, because the work is shared',
+            'Better, as the work is shared',
             'Shared work helps when they can replace each other. Here all four are needed.',
           ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -425,23 +434,35 @@ async function load(id) {
       {
         q: 'The hit rate falls from 95% to 90%. What does the database feel?',
         of: [
-          ['5% more work', 'Look at what misses, not at what hits.'],
-          ['Twice the work', 'Yes. Misses went from 5 in a hundred to 10 in a hundred.'],
-          ['Nothing', 'Every miss is a query.'],
+          [
+            'Twice the work',
+            'Yes. Misses went from 5 in a hundred to 10 in a hundred, and only misses reach the database.',
+          ],
+          ['About 5% more work', 'Look at what misses, not at what hits. The misses went from 5 in a hundred to 10.'],
+          [
+            'Nothing, 90% is still a good rate',
+            'It is a good rate, and still every miss is a query. There are now twice as many of them.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'Somebody wants to empty the cache at noon to correct one wrong price. What do you say?',
         of: [
-          ['Fine, it fills itself again', 'It does, from the database, with every visitor at once.'],
           [
-            'Delete only the entry for that one event',
-            'Yes. Emptying all of it sends everybody to the database in the same second.',
+            '“Delete only that one entry”',
+            'Yes. The next visitor fetches the right price, and all other pages still come from the cache.',
           ],
-          ['Restart the database first', 'That would make both of them empty.'],
+          [
+            '“Fine, it fills itself again in a minute”',
+            'It does, from the database, with every visitor at once. That minute can bring the database down.',
+          ],
+          [
+            '“Fine, but restart the database first”',
+            'Then both are empty, and the database starts with the hardest minute of its day.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -685,20 +706,26 @@ async function load(id) {
       {
         q: 'Which of these belongs in a queue?',
         of: [
-          ['Checking whether the seat is still free', 'The visitor needs to know that right now.'],
           ['Making a PDF of the ticket', 'Yes. It takes a while, and nobody has to watch.'],
+          ['Checking whether the seat is still free', 'The visitor needs to know that right now, before they pay.'],
           ['Showing the front page', 'Somebody is looking at an empty screen until it is there.'],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'All pages are fast, there are no errors, and customers write that they have no ticket. Where do you look?',
         of: [
-          ['At the load balancer', 'It is doing fine, as the fast pages show.'],
-          ['At the age of the oldest message in the queue', 'Yes. Work in the background fails in silence.'],
-          ['At the CPU of web', 'web finished its part long ago.'],
+          [
+            'At the age of the oldest message',
+            'Yes, in the queue. Work in the background fails in silence: no page is slow, and no visitor sees an error.',
+          ],
+          [
+            'At the load balancer in front of the shop',
+            'It is doing fine, as the fast pages show. The ticket is sent later, by a program behind the queue.',
+          ],
+          ['At the CPU of the web pods', 'web finished its part long ago: it put a message in the queue and answered.'],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {

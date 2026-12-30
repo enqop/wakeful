@@ -59,7 +59,7 @@ export function useBook() {
     preds: { id: string; at: number; right: boolean; conf: number }[];
     quiz: Record<string, { at: number; right: boolean; step: number }>;
     incidents: { id: string; at: number; healed: boolean; secs: number; conf?: number; named?: boolean }[];
-    said: Record<string, { text: string; at: number }>;
+    said: Record<string, { text: string; at: number; before?: string; had?: string[] }>;
   };
 }
 

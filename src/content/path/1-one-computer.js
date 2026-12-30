@@ -81,21 +81,36 @@ export const ONE = [
         of: [
           [
             'A program on your laptop that answers your phone',
-            'Yes. Size does not matter, and neither does where it stands. It waits and it answers.',
+            'Yes. Size does not matter, and neither does where it stands. It waits and it answers, so it is a server.',
           ],
-          ['The browser on your phone', 'The browser asks. That makes it the client.'],
-          ['The cable between them', 'The cable only carries the question and the answer.'],
+          [
+            'The browser on your phone, because it shows the page',
+            'The browser asks. That makes it the client. Showing what came back is still the client’s part.',
+          ],
+          [
+            'The cable between them, because everything passes through it',
+            'The cable only carries the question and the answer. It does not answer anything itself.',
+          ],
         ],
         a: 0,
       },
       {
         q: 'Your shop runs on one computer. You restart that computer to install an update. What do visitors notice?',
         of: [
-          ['Nothing, updates are invisible', 'While it restarts, no program is there to answer.'],
-          ['The shop is closed until it is back', 'Yes. This is why later you will run more than one copy.'],
-          ['Pages are slower but still arrive', 'Slower would need somebody to answer. Nobody does.'],
+          [
+            'The shop is closed until it is back',
+            'Yes. While it restarts, no program is there to answer. This is why later you will run more than one copy.',
+          ],
+          [
+            'Nothing, because updates happen in the background',
+            'Downloading one can. A restart cannot: every program on the computer stops, the shop too.',
+          ],
+          [
+            'Pages are slower for a minute, but they still arrive',
+            'Slower would need somebody to answer. For that minute nobody does.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -262,29 +277,38 @@ export const ONE = [
       {
         q: '`curl https://shop.example` says “connection refused” immediately. Where do you look first?',
         of: [
-          ['At the DNS entry', 'DNS worked. Without a number there would have been nobody to refuse you.'],
           [
             'At the program on that computer',
-            'Yes. The machine answered, and nobody listens at that port. The program has stopped or listens somewhere else.',
+            'Yes. The machine answered, and nobody listens at that port. The program has stopped, or it listens somewhere else.',
           ],
-          ['At the firewall', 'Most firewalls say nothing at all. You would be waiting, not refused.'],
+          [
+            'At the DNS entry, which may point to the wrong place',
+            'DNS gave you a number, and a computer at that number answered. Without a number there would have been nobody to refuse you.',
+          ],
+          [
+            'At the firewall, which may be blocking the port',
+            'Most firewalls say nothing at all. You would be waiting, not refused.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'You move the shop to a new computer and change the DNS entry. Its TTL was one day. What happens?',
         of: [
           [
-            'Everybody switches at once',
-            'Nobody tells their computers that the answer changed. They use what they remember.',
+            'For up to a day, some visitors go to the old computer',
+            'Yes. They remember the old answer until its time is up. So lower the TTL a day before you move, and keep the old computer running for a while.',
           ],
           [
-            'Some visitors go to the old computer for up to a day',
-            'Yes. So lower the TTL a day before you move, and keep the old computer running for a while.',
+            'Everybody goes to the new computer as soon as you save',
+            'Nobody tells their computers that the answer changed. They use what they remember, for up to a day.',
           ],
-          ['The name stops working for a day', 'It works. Some people just get the old number.'],
+          [
+            'For a day the name does not work, until the change is known',
+            'The name works all the time. Some people just get the old number.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -545,26 +569,38 @@ process.on('SIGTERM', () => {
       {
         q: 'Since noon, one in ten answers is a 500. Whose problem is it?',
         of: [
-          ['The visitors’, they type wrong addresses', 'That would be 404.'],
           [
-            'Ours, the program fails on some requests',
-            'Yes. Now look in its log for lines with “error” since noon, and ask what changed at noon.',
+            'Ours. The program fails on some requests',
+            'Yes. A 500 is the server saying “something went wrong in me”. Look in its log for lines with “error” since noon, and ask what changed at noon.',
           ],
-          ['The network’s', 'If the network were broken, no code would arrive at all.'],
+          [
+            'The visitors’. They type addresses that do not exist',
+            'That would be 404. Codes that start with 4 say that the request was wrong, and codes that start with 5 say that the server failed.',
+          ],
+          [
+            'The network’s. Some answers get lost on the way',
+            'If an answer were lost, no code would arrive at all. A 500 has arrived, so the network did its work.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'Why does buying use POST and not GET?',
         of: [
-          ['POST is faster', 'It is not.'],
           [
-            'Because buying changes something, and a GET may be repeated freely',
-            'Yes. Browsers and proxies repeat a GET without asking. You do not want to buy twice because somebody pressed reload.',
+            'A GET may be repeated freely',
+            'Yes. Browsers and proxies repeat a GET without asking, because it only reads. You do not want to buy twice because somebody pressed reload.',
           ],
-          ['Because GET cannot carry a price', 'It could. That is not the reason.'],
+          [
+            'A POST is faster, because it sends less',
+            'It is not faster, and it often sends more. The difference is what each of them is allowed to do.',
+          ],
+          [
+            'A GET cannot carry a price or a name',
+            'It could carry them, in the address. The reason is what happens when the same request is sent twice.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -684,23 +720,26 @@ process.on('SIGTERM', () => {
       {
         q: 'A server is slow. No errors, no program has died. Which is the better first guess?',
         of: [
-          ['The memory is full', 'Then something would usually have been killed.'],
           ['The CPU is full', 'Yes. Waiting for a turn makes everything slower and breaks nothing.'],
-          ['The disk is full', 'Then programs that write files would report errors.'],
+          ['The disk is full', 'Then every program that writes a file would report errors.'],
+          ['The memory is full', 'Then something would usually have been killed, and here no program has died.'],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'A program’s log ends in the middle of a sentence, and the program is gone. What do you suspect?',
         of: [
-          ['It finished its work', 'Then it would have said so, or at least finished the sentence.'],
           [
-            'Something outside ended it, most likely for memory',
-            'Yes. A killed program cannot write a last word. The kernel’s own log, `dmesg`, says what happened.',
+            'Something outside killed it',
+            'Yes, most likely for memory. A killed program cannot write a last word. The kernel’s own log, `dmesg`, says what happened.',
           ],
-          ['Its log file was too long', 'That would show as an error about the disk.'],
+          ['It finished its work and stopped', 'Then it would at least have finished the sentence.'],
+          [
+            'Its log file grew too long to continue',
+            'A full disk shows as an error, and it does not usually end a program in the middle of a word.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -794,24 +833,30 @@ process.on('SIGTERM', () => {
       {
         q: 'In `df -h`, what is `-h`?',
         of: [
-          ['The name of a disk', 'Disks are listed in the answer. You did not name one.'],
+          ['An option that changes the output', 'Yes, a flag. Here it prints 36G instead of a very long number.'],
           [
-            'An option that changes how the command behaves',
-            'Yes, a flag. Here it prints 36G instead of a very long number.',
+            'The name of the disk you ask about',
+            'Disks are listed in the answer. You did not name one, so you got all of them.',
           ],
           [
-            'Help',
+            'A request for help with the command',
             'Often `--help` is. For `df`, `-h` stands for human-readable. Flags mean different things in different commands.',
           ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'You have 60 seconds with a slow server. Which three questions come first?',
         of: [
           ['CPU, memory, disk', 'Yes. They are quick to answer, and they rule out a lot.'],
-          ['Who built it, when, and why', 'Good questions for tomorrow.'],
-          ['Its IP address, its name, its colour', 'You are already on it.'],
+          [
+            'Its address, its name and its age',
+            'You are already on it, so you know the first two, and none of them makes a server slow today.',
+          ],
+          [
+            'Who built it, when, and for what',
+            'Good questions for tomorrow. They do not tell you what is full right now.',
+          ],
         ],
         a: 0,
       },
@@ -1031,23 +1076,29 @@ commit;
       {
         q: 'You want to be able to stop and start the shop at any time. What does that require?',
         of: [
-          ['A faster computer', 'It would forget faster.'],
           [
-            'That the shop keeps nothing important in its own memory',
-            'Yes. This is called stateless. Containers and Kubernetes are built on it.',
+            'That it keeps nothing important in memory',
+            'Yes. This is called stateless. Whatever must survive goes to the database, and any copy can be stopped at any time. Containers and Kubernetes are built on it.',
           ],
-          ['That nobody buys during a restart', 'You cannot arrange that with your visitors.'],
+          [
+            'That the computer is fast enough to start at once',
+            'It would only forget faster. What was in memory is gone, however fast it comes back.',
+          ],
+          [
+            'That nobody is buying at the moment you restart it',
+            'You cannot arrange that with your visitors, and what they put in the cart before would still be lost.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'Which part of the system needs the most careful backups?',
         of: [
-          ['The shop’s program', 'You can install it again in a minute.'],
           ['The database', 'Yes. Everything else can be built again from files. What people bought cannot.'],
-          ['The operating system', 'It is the same on a million computers.'],
+          ['The shop’s program', 'You can install it again in a minute. Its files are in Git.'],
+          ['The operating system', 'It is the same on a million computers. You can download it again.'],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {

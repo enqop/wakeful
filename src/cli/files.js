@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync, renameSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fresh, isBook, merge } from '../content/book.js';
+import { clean, fresh, merge } from '../content/book.js';
 import { isSession } from '../content/session.js';
 import { incident, INCIDENTS } from '../content/incidents.js';
 
@@ -27,16 +27,29 @@ export function write(f, text) {
   renameSync(`${f}.${process.pid}`, f);
 }
 
-export const book = () => {
-  const b = read(BOOK);
-  return isBook(b) ? b : fresh();
-};
-export const keepBook = (b, replace = false) => write(BOOK, JSON.stringify(replace ? b : merge(book(), b), null, 2));
+export const book = () => clean(read(BOOK)) || fresh();
+export const keepBook = (b, replace = false) =>
+  write(BOOK, JSON.stringify(replace ? clean(b) : merge(book(), clean(b)), null, 2));
 export const session = () => {
   const s = read(NOW);
   return isSession(s) ? s : null;
 };
 export const keepSession = (s) => write(NOW, JSON.stringify(s, null, 2));
+
+/** A file somebody wrote by hand: say what is wrong with it. */
+export function load(name) {
+  let text;
+  try {
+    text = readFileSync(name === '-' ? 0 : resolve(name), 'utf8');
+  } catch {
+    throw new Error(`There is no file ${name}.`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    throw new Error(`${name === '-' ? 'What came in' : name} is not valid JSON: ${e.message}`);
+  }
+}
 
 /** Incidents of your own live in .wakeful/incidents/, or anywhere if you give the path. */
 export const own = () => {
@@ -48,15 +61,17 @@ export const own = () => {
     .filter((x) => x?.id);
 };
 export function find(name) {
-  if (/\.json$/.test(name || '')) {
-    const x = read(resolve(name));
-    if (!x) throw new Error(`${name} is not there, or it is not valid JSON.`);
-    return x;
-  }
+  if (/\.json$/.test(name || '')) return load(name);
   return incident(name) || own().find((x) => x.id === name) || null;
 }
 export const all = () => [...INCIDENTS, ...own()];
-export const postmortem = (id) => join(home, 'postmortems', `${id}.md`);
+/** Where to write the next one: nightly.md, nightly-2.md and so on. With `last`, the newest that is there. */
+export const postmortem = (id, last = false) => {
+  const at = (n) => join(home, 'postmortems', `${id}${n > 1 ? `-${n}` : ''}.md`);
+  let n = 1;
+  while (existsSync(at(n))) n++;
+  return at(last && n > 1 ? n - 1 : n);
+};
 export const postmortems = () => {
   const d = join(home, 'postmortems');
   if (!existsSync(d)) return [];

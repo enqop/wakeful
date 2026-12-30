@@ -55,6 +55,19 @@ test('an incident, one command at a time, from the page to the look back', () =>
   assert.equal(JSON.parse(wakeful('log', '--json')).incidents.length, 1);
 });
 
+test('a running incident is not thrown away, and each write-up is kept', () => {
+  const { wakeful } = desk();
+  wakeful('page', 'very-quiet');
+  assert.match(wakeful('page', 'nobody-can-buy'), /^FAILED[\s\S]*still in[\s\S]*resume/);
+  assert.match(wakeful('page', 'nobody-can-buy', '--new'), /PAGE/);
+  wakeful('over', '--give-up');
+  wakeful('page', 'nobody-can-buy');
+  wakeful('over', '--give-up');
+  assert.match(wakeful('drafts'), /nobody-can-buy-2\.md[\s\S]*nobody-can-buy\.md/);
+  assert.match(wakeful('look', '--colour', 'red'), /^FAILED[\s\S]*no option --colour/);
+  assert.match(wakeful('sim', 'knee', '--set', 'x=1'), /^FAILED[\s\S]*pods \(6, 8, 10\)/);
+});
+
 test('the path can be read in the terminal, and it knows where you are', () => {
   const { wakeful } = desk();
   assert.match(wakeful('list'), /1\. One computer[\s\S]*learn server[\s\S]*11\. On your own/);

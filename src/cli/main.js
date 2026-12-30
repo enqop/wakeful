@@ -1,12 +1,12 @@
 // The command line. Everything the browser can do that fits in letters.
 
 import { spawn } from 'node:child_process';
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { root } from './files.js';
 import * as incident from './incident.js';
 import * as learn from './learn.js';
-import { options, say, bold } from './say.js';
+import { options, say, bold, typed } from './say.js';
 
 const HELP = `${bold('Wakeful')}, a production system you are allowed to break.
 
@@ -16,18 +16,26 @@ const HELP = `${bold('Wakeful')}, a production system you are allowed to break.
 
 Incidents
   wakeful page [name] [--level 1-4]     get paged, here in the terminal
+      --steps  one command at a time, without a clock      --new  drop the one that is running
   wakeful resume                        go back to the one you left
   wakeful look [--typed] [--json]       the board of the running incident, also one in the browser
   wakeful ask "<command>"               look at something in it, without being able to change it
-  wakeful do "<command>"                run a command, one at a time (also: wait, call, note, hint, over)
+  wakeful do "<command>"                run a command. Time moves on 5 seconds with each one
+  wakeful wait 30                       let time pass
+  wakeful call <where> <what> <percent> write down what you think it is. Without words it lists the choices
+  wakeful note "..."                    a line for the timeline
+  wakeful hint                          one of three
+  wakeful over [--give-up] [--json]     close it and look back
+  wakeful drafts                        the post-mortems you have started
 
 Experiments
-  wakeful try <name>                    predict first, then see
+  wakeful try <name> [--answer 2 --sure 75]   predict first, then see
   wakeful show <name>                   the question, and the explanation once you have predicted
   wakeful log [--json]                  your logbook: how often were you right when you were sure?
 
 Free play
-  wakeful sim <name|file.json|->        run any scenario and read any number (docs/scenarios.md)
+  wakeful sim <name|file.json|-> [--set knob=value] [--keys a,b] [--every 30]
+                                        run any scenario and read any number (docs/scenarios.md)
   wakeful check <file.json>             is the incident you wrote fair?
   wakeful lab [name]                    the same ideas with real processes on your own machine`;
 
@@ -38,15 +46,19 @@ async function lab(o) {
     .filter((f) => f.endsWith('.mjs') && !f.startsWith('_'))
     .map((f) => f.slice(0, -4));
   const name = o._[1];
-  if (!labs.includes(name)) {
-    if (name) say(`No lab called "${name}".`, '');
+  const docker = ['limits'];
+  if (name && !labs.includes(name)) throw new Error(`No lab called "${name}". There are: ${labs.join(', ')}.`);
+  if (!name)
     return say(
       'Labs that need nothing but Node:',
-      ...labs.map((x) => `  wakeful lab ${x}`),
+      ...labs.filter((x) => !docker.includes(x)).map((x) => `  wakeful lab ${x}`),
       '',
-      'And with Docker: labs/front-door. What each one shows: labs/README.md',
+      'With Docker:',
+      ...docker.map((x) => `  wakeful lab ${x}`),
+      '  labs/front-door, as its README says',
+      '',
+      'What each one shows: labs/README.md',
     );
-  }
   const p = spawn(process.execPath, [join(dir, `${name}.mjs`), ...process.argv.slice(4)], { stdio: 'inherit' });
   await new Promise((r) =>
     p.on('exit', (c) => {
@@ -84,12 +96,34 @@ const VERBS = {
   sim: learn.sim,
   check: learn.check,
 };
+const JSON_ONLY = ['json'];
+const KNOWN = {
+  page: ['level', 'steps', 'new'],
+  look: ['json', 'typed'],
+  over: ['json', 'give-up'],
+  list: JSON_ONLY,
+  learn: JSON_ONLY,
+  show: JSON_ONLY,
+  log: JSON_ONLY,
+  try: ['answer', 'sure', 'set'],
+  sim: ['json', 'set', 'keys', 'every', 'secs'],
+};
 // What follows these belongs to the simulated command, options and all.
 const RAW = new Set(['do', 'ask', 'note']);
 
 export async function main(argv) {
   const [verb] = argv;
-  if (!verb || ['help', '--help', '-h'].includes(verb)) return say(HELP);
-  if (!VERBS[verb]) throw new Error(`There is no "wakeful ${verb}". \`wakeful help\` shows what there is.`);
-  return VERBS[verb](RAW.has(verb) ? { _: argv } : options(argv, ['json', 'steps', 'typed', 'give-up']));
+  if (!verb || ['help', '--help', '-h'].includes(verb))
+    return console.log(
+      typed('wakeful list') === 'wakeful list' ? HELP : `${HELP}\n\nHere you type: ${typed('wakeful list')}`,
+    );
+  if (['--version', '-v', 'version'].includes(verb))
+    return say(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version);
+  if (!Object.hasOwn(VERBS, verb))
+    throw new Error(`There is no "wakeful ${verb}". \`wakeful help\` shows what there is.`);
+  return VERBS[verb](
+    RAW.has(verb)
+      ? { _: argv }
+      : options(argv, ['json', 'steps', 'typed', 'give-up', 'new'], verb === 'lab' ? null : (KNOWN[verb] ?? [])),
+  );
 }

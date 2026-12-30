@@ -152,25 +152,37 @@ export const SIX = [
         q: 'The shop has been slow since 14:00. How does Git help you?',
         of: [
           [
-            'It shows what was changed shortly before 14:00, and by whom',
-            'Yes. “What changed?” is the most useful question in an outage.',
+            'It shows what changed just before 14:00',
+            'Yes, and by whom. “What changed?” is the most useful question in an outage.',
           ],
-          ['It measures how slow it is', 'That is monitoring.'],
-          ['It repairs the shop', 'It can take you back. Deciding that is up to you.'],
+          [
+            'It measures since when the shop is slow, and how much',
+            'That is monitoring. Git knows about files, not about visitors.',
+          ],
+          [
+            'It goes back to the last version that was fast',
+            'It can take you back. Which version that is, and whether to do it, is up to you.',
+          ],
         ],
         a: 0,
       },
       {
         q: 'Which commit message helps you most a year from now?',
         of: [
-          ['“fix”', 'Fix what?'],
-          ['“changed 30 to 60 in config.yaml”', 'The difference already shows that.'],
           [
-            '“wait 60 s for the payment company, it needs 45 s on Fridays”',
+            '“wait 60 s for the payment company, it needs 45 on Fridays”',
             'Yes. It says why, and only a person can write that down.',
           ],
+          [
+            '“changed the timeout from 30 to 60 in config.yaml, as discussed”',
+            'The difference already shows the numbers. In a year nobody remembers the discussion.',
+          ],
+          [
+            '“fix for the problem from this morning, please review soon”',
+            'Which problem, and which morning? In a year this says nothing.',
+          ],
         ],
-        a: 2,
+        a: 0,
       },
     ],
     explain: {
@@ -485,14 +497,20 @@ jobs:
       {
         q: 'Why does the robot start on an empty computer every time?',
         of: [
-          ['It is cheaper', 'It is not.'],
           [
-            'So that nothing left over from last time can make it pass or fail',
-            'Yes. “It works on my machine” must not become “it works on the robot’s machine”.',
+            'So that nothing is left over from last time',
+            'Yes. A leftover file could make a test pass or fail by accident. “It works on my machine” must not become “it works on the robot’s machine”.',
           ],
-          ['To save disk space', 'That is a nice side effect.'],
+          [
+            'So that it costs less than a computer that is always on',
+            'Sometimes it does. That is not the reason: starting empty makes every run a little slower.',
+          ],
+          [
+            'So that several people can use the robot at once',
+            'They can. Even so, each run would need a clean place of its own.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'The image in production is called `shop:b7d04aa`. What does that tell you?',
@@ -501,8 +519,11 @@ jobs:
             'Which commit it was made from',
             'Yes. You can read exactly this code, and what changed since the one before.',
           ],
-          ['How large it is', 'No.'],
-          ['When it will expire', 'Images do not expire.'],
+          ['How many versions there were before', '`b7d04aa` is not a counter. It is the short name of a commit.'],
+          [
+            'On which day it was built and tested',
+            'The registry knows the day. The name tells you something better: the exact code.',
+          ],
         ],
         a: 0,
       },
@@ -859,23 +880,26 @@ spec:
       {
         q: 'A release is broken, and Argo CD with self-heal looks after the cluster. What is the way back?',
         of: [
-          ['`kubectl rollout undo`', 'Argo CD would bring the broken version back, because Git still asks for it.'],
           ['`git revert` and push', 'Yes. Change what is wanted, and the cluster follows.'],
-          ['Delete the pods', 'New ones would come, with the same broken version.'],
+          ['`kubectl rollout undo`', 'Argo CD would bring the broken version back, because Git still asks for it.'],
+          ['Delete the broken pods', 'New ones would come, with the same broken version.'],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'A new version works in every test. How can you still keep a hidden bug from hitting everybody?',
         of: [
-          ['Release it at night', 'Then it hits everybody at night, and you are asleep.'],
           [
-            'Give it to one copy first, compare it with the others, then go on',
-            'Yes, a **canary**. If one copy in ten is bad, nine in ten visitors never see it. An experiment after this lesson shows how much that is worth.',
+            'Give it to one copy first',
+            'Yes, a **canary**. Compare it with the others, then go on. If one copy in ten is bad, nine in ten visitors never see it. An experiment after this lesson shows how much that is worth.',
           ],
-          ['Test longer', 'Good, and it will not find what nobody thinks of.'],
+          ['Release it at night, when few people are there', 'Then it hits everybody at night, and you are asleep.'],
+          [
+            'Test it for a week longer before you release it',
+            'Good, and it will not find what nobody thinks of. Real visitors do things that no test does.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {

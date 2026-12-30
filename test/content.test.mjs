@@ -30,7 +30,6 @@ for (const e of EXPERIMENTS) {
       assert.ok(p.known < e.secs / 2 && s.length === e.secs);
       assert.ok(Math.max(...s) <= p.max * 1.6, `${Math.max(...s)} does not fit on paper of ${p.max}`);
     }
-    assert.ok(e.quiz.options[e.quiz.answer] && e.quiz.why);
   });
 
   test(`experiment knobs: ${e.title}`, () => {

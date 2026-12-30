@@ -13,10 +13,19 @@ import { Band, calm, Lead, Onward, Out, Row } from '../kit/ui';
 import { rich, Say, WordList, Words } from '../kit/words';
 import * as store from '../store.js';
 
+type Said = { text: string; before?: string; had?: string[] } | undefined;
 function InYourWords({ of: L }: { of: Lesson }) {
   const E = L.explain as NonNullable<Lesson['explain']>;
-  const [text, setText] = useState(() => (store.said(L.id) as { text: string } | undefined)?.text ?? '');
-  const [open, setOpen] = useState(false);
+  const [was] = useState(() => store.said(L.id) as Said);
+  const [text, setText] = useState(was?.text ?? '');
+  const [kept, keep] = useState(was?.text ?? '');
+  const [had, setHad] = useState<string[]>(was?.had ?? []);
+  const save = (words: string, points: string[]) => {
+    keep(words);
+    setHad(points);
+    store.tell(L.id, words, points);
+  };
+  const left = E.points.length - had.length;
   return (
     <div className="mine grid gap-4">
       <h2 className="type-title">In your own words</h2>
@@ -31,21 +40,28 @@ function InYourWords({ of: L }: { of: Lesson }) {
       </Field>
       <Button
         className="justify-self-start"
-        disabled={text.trim().length < 20}
-        onClick={() => {
-          store.tell(L.id, text.trim());
-          setOpen(true);
-        }}
+        disabled={text.trim().length < 20 || text.trim() === kept}
+        onClick={() => save(text.trim(), had)}
       >
-        Compare it
+        {kept ? 'Keep the new version' : 'Compare it'}
       </Button>
       <div role="status">
-        {open && (
+        {kept && (
           <div className="enter grid gap-3">
             <h3 className="type-subheading">Did you mention these?</h3>
             {E.points.map((p) => (
-              <Checkbox key={p} label={rich(p)} />
+              <Checkbox
+                key={p}
+                label={rich(p)}
+                checked={had.includes(p)}
+                onCheckedChange={(yes) => save(kept, yes ? [...had, p] : had.filter((x) => x !== p))}
+              />
             ))}
+            <p className="text">
+              {left
+                ? 'Is something missing? Add it above in your own words. The first version stays in your logbook too.'
+                : 'Nothing is missing. You could teach this.'}
+            </p>
             <Accordion items={[{ title: 'Show how it could be said', content: rich(E.model) }]} />
           </div>
         )}
@@ -60,7 +76,9 @@ export function LessonPage({ id }: { id: string }) {
   const n = S.lessons.indexOf(L);
   const [stuck, setStuck] = useState<boolean | null>(null);
   const spots = useRef<Record<string, HTMLElement | null>>({});
-  useEffect(() => store.visit(`learn-${id}`), [id]);
+  useEffect(() => {
+    store.visit(`learn-${id}`);
+  }, [id]);
 
   const jumps: string[] = [];
   const part = (label: string | null, tone: 'paper' | 'desk', kind: string, children: ReactNode) => {
@@ -180,10 +198,9 @@ export function LessonPage({ id }: { id: string }) {
           <h2 className="type-title mb-6">Did it stick?</h2>
           <Questions
             list={L.check}
-            done={(right) => {
-              const ok = right === L.check.length;
-              store.answered(`learn-${id}`, ok);
-              setStuck(ok);
+            done={(rights) => {
+              store.answered(`learn-${id}`, rights);
+              setStuck(rights.every(Boolean));
             }}
           />
           <p role="status" className="text mt-6">
@@ -195,8 +212,7 @@ export function LessonPage({ id }: { id: string }) {
             ) : (
               <>
                 <strong>Good that you tried. </strong>
-                One of these will come back tomorrow, in your logbook. Look at the picture at the top once more before
-                you go on.
+                What you missed will come back tomorrow. Look at the picture at the top once more before you go on.
               </>
             )}
           </p>

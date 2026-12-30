@@ -151,23 +151,36 @@ export const SEVEN = [
       {
         q: 'A program is running. Does that mean visitors are happy?',
         of: [
-          ['Yes', 'It can run and be slow, wrong or unreachable.'],
           [
-            'No, it can run and still be slow or wrong',
+            'No, it may still be slow or wrong',
             'Yes. So measure what visitors experience, not whether something is switched on.',
           ],
+          [
+            'Yes, if it runs, it answers them',
+            'It can run and answer with errors, or after ten seconds, or not at all.',
+          ],
+          [
+            'Yes, as long as it does not restart',
+            'A program that is stuck does not restart either, and nobody gets a page.',
+          ],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'Prometheus fetches the numbers itself instead of waiting for them. What does it notice for free?',
         of: [
           [
-            'When a program does not answer any more',
+            'That a program no longer answers',
             'Yes. If it does not get an answer, that is news in itself. It has a metric for it: `up`.',
           ],
-          ['Which visitor is angry', 'Numbers do not know that.'],
-          ['When a disk is about to fail', 'Only if somebody measures it.'],
+          [
+            'That a visitor is waiting too long for a page',
+            'Only if the shop measures that and offers the number. Prometheus fetches what is there.',
+          ],
+          [
+            'That a disk will be full in three hours',
+            'Only if somebody measures the disk. Then it can work that out, from the numbers it fetched.',
+          ],
         ],
         a: 0,
       },
@@ -292,25 +305,35 @@ export const SEVEN = [
       {
         q: 'p50 is 40 ms and p99 is 9 seconds. What do you know?',
         of: [
+          [
+            'A few visits take very long',
+            'Yes, and most are fine. Now find out what those few have in common: one page, one pod, one country?',
+          ],
           ['The site is slow for everybody', 'Half of all visits are done in 40 ms.'],
           [
-            'Most are fine, and a few wait very long',
-            'Yes. Now find out what those few have in common: one page, one pod, one country?',
+            'The measurement must be wrong',
+            'It is a very common picture. A few visits do something slow that the others do not.',
           ],
-          ['The measurement is wrong', 'It is a very common picture.'],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'You have the p99 of each of ten pods. Can you take the average to get the p99 of all?',
         of: [
-          ['Yes, that is what averages are for', 'It gives you a number, and the number means nothing.'],
           [
-            'No. You have to put all visits into one line first',
-            'Yes. This is why Prometheus collects histograms: counts of how many visits took how long. Those can be added up.',
+            'No, that number means nothing',
+            'Yes. You have to put all visits into one line first. This is why Prometheus collects histograms: counts of how many visits took how long. Those can be added up.',
+          ],
+          [
+            'Yes, if all ten pods get the same share',
+            'Even then it is wrong. If one pod is bad, all the slow visits are there, and an average hides it.',
+          ],
+          [
+            'Yes, that is what an average is for',
+            'It gives you a number. It is not the time that 99 of 100 visits stay under.',
           ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -421,26 +444,29 @@ export const SEVEN = [
       {
         q: '“Is it better since we went back to the old version?” Where do you look?',
         of: [
-          ['In the log', 'You would have to count lines.'],
           ['At a metric', 'Yes. A line that falls answers this at a glance.'],
+          ['In the log', 'You would have to count lines, before and after. A metric has counted already.'],
           ['At a trace', 'One trace shows one visit. It does not show a trend.'],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'What should a log line contain, so that it helps at three in the morning?',
         of: [
-          ['“Error!”', 'Which one? For whom?'],
           [
-            'When, what was attempted, with which result, for which order',
+            'When, what, which order, what came of it',
             'Yes. And in the same form each time, so that a program can search it.',
           ],
           [
-            'The password, so that you can try it yourself',
+            '“Error!”, in capitals, so that it is easy to find',
+            'Which one? For whom? You would find a thousand of these and know nothing.',
+          ],
+          [
+            'Everything the visitor sent, with the password',
             'Never. Logs are read by many people and kept for a long time.',
           ],
         ],
-        a: 1,
+        a: 0,
       },
     ],
     explain: {
@@ -679,26 +705,29 @@ export const SEVEN = [
       {
         q: 'It is the 20th, and 90% of the error budget is left. What does that suggest?',
         of: [
-          ['Well done, change nothing', 'Perhaps you are too careful. Unused budget is speed you did not use.'],
           [
-            'You can afford more risk, for example more frequent releases',
-            'Yes. The budget works both ways: it tells you when to slow down, and when you may go faster.',
+            'You can afford more risk',
+            'Yes, more frequent releases, for example. The budget works both ways: it tells you when to slow down, and when you may go faster.',
           ],
-          ['The promise is wrong, raise it to 100%', '100% would forbid every change for ever.'],
+          ['Well done, so change nothing', 'Perhaps you are too careful. Unused budget is speed you did not use.'],
+          ['Raise the promise to 100%', '100% would forbid every change for ever, because every change can fail.'],
         ],
-        a: 1,
+        a: 0,
       },
       {
         q: 'Which of these should wake somebody?',
         of: [
-          ['A disk is 70% full', 'That is work for a weekday.'],
-          ['One of six pods has restarted', 'Kubernetes has already dealt with it.'],
           [
-            'One visitor in ten has been unable to buy for ten minutes',
+            'One visitor in ten cannot buy, for ten minutes now',
             'Yes. People are affected, it goes on, and somebody can do something about it.',
           ],
+          [
+            'One of six pods has restarted twice since midnight',
+            'Kubernetes has already dealt with it. Look at it in the morning.',
+          ],
+          ['A disk is 70% full, and it was 60% last week', 'That is work for a weekday. There are weeks left.'],
         ],
-        a: 2,
+        a: 0,
       },
     ],
     explain: {

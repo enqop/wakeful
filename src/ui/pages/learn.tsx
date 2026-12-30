@@ -17,6 +17,7 @@ import {
 } from '../kit/content';
 import { Accordion, Badge, ButtonLink, cn, Progress } from '../kit/design';
 import { Questions } from '../kit/questions';
+import { Review, waiting } from '../kit/review';
 import { Band, Lead, Onward, Opening, place, Row } from '../kit/ui';
 import { rich } from '../kit/words';
 import * as store from '../store.js';
@@ -206,6 +207,8 @@ export function LearnPage() {
   const [cur] = useState(here);
   const some = begun();
   const n = ROUTE.filter((x) => x.kind === 'lesson' && did(x)).length;
+  const [due] = useState(waiting);
+  const [odd] = useState(() => (store.surprises() as string[]).map(experiment).find(Boolean));
   return (
     <>
       <Opening title={some ? 'Your path' : 'From “what is a server?” to being on call'}>
@@ -236,6 +239,28 @@ export function LearnPage() {
           </ButtonLink>
         </Row>
       </Opening>
+      {(due > 0 || odd) && (
+        <Band tone="desk" id="before">
+          <h2 className="type-title mb-2">Before you go on</h2>
+          {due > 0 && (
+            <>
+              <p className="text mb-6">
+                {due > 3 ? 'Three questions' : due === 1 ? 'One question' : `${due} questions`} from earlier. It takes a
+                minute, and remembering is what makes it stay.
+              </p>
+              <Review most={3} />
+            </>
+          )}
+          {odd && (
+            <p className={cn('text', due > 0 && 'mt-8')}>
+              “{odd.title}” surprised you some days ago.{' '}
+              <a className="link" href={`#${odd.id}`}>
+                Would you call it now?
+              </a>
+            </p>
+          )}
+        </Band>
+      )}
       <Band>
         <Accordion
           as="h2"
@@ -260,7 +285,9 @@ export function CheckPage({ id }: { id: string }) {
   const [score, setScore] = useState<number | null>(null);
   const of = s.check.length;
   const pass = score !== null && (score === of || (of > 3 && score === of - 1));
-  useEffect(() => store.visit(`check-${id}`), [id]);
+  useEffect(() => {
+    store.visit(`check-${id}`);
+  }, [id]);
   return (
     <>
       <Opening
@@ -277,9 +304,10 @@ export function CheckPage({ id }: { id: string }) {
         <div className="max-w-3xl">
           <Questions
             list={s.check}
-            done={(right) => {
+            done={(rights) => {
+              const right = rights.filter(Boolean).length;
               setScore(right);
-              store.answered(`check-${id}`, right === of || (of > 3 && right === of - 1));
+              store.answered(`check-${id}`, rights, right === of || (of > 3 && right === of - 1));
             }}
           />
           <div role="status">
@@ -292,7 +320,7 @@ export function CheckPage({ id }: { id: string }) {
                   {pass
                     ? score === of
                       ? 'You can skip the lessons of this stage. The experiments are worth your time all the same.'
-                      : 'Read once more why the other one was wrong. Then go on.'
+                      : 'Read once more why the other one was wrong, then go on. It will come back tomorrow.'
                     : 'That is what the check is for. These lessons will help most:'}
                 </p>
                 {!pass && (

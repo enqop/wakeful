@@ -7,6 +7,8 @@
 //
 // r.at(key, t) and r.span(key, a, b) read the main run; r.vs[i] reads a comparison.
 
+import { shuffle } from './shuffle.js';
+
 const cfg = (apps = {}, infra = {}) => ({ do: 'config', apps, infra });
 const set = (path, val) => ({ do: 'patch', path, val });
 const at = (t, a) => ({ at: t, ...a });
@@ -55,9 +57,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'You make the database twice as fast. What happens to the site’s p99?',
-      options: ['It halves', 'Almost nothing', 'It gets worse'],
-      answer: 1,
-      why: 'The slow 1% are buyers waiting for a card to be charged. The database is a few milliseconds of their 350.',
+      of: [
+        [
+          'It hardly changes',
+          'Yes. The slow 1% are buyers waiting for a card to be charged. The database is a few milliseconds of their 350.',
+        ],
+        [
+          'It is about half of what it was',
+          'That would need the slow visits to spend their time in the database. They spend it waiting for a card to be charged.',
+        ],
+        [
+          'It gets worse, as more people get through',
+          'Nobody was waiting for the database, so no more get through than before.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) =>
       r.at('user.p99', 90) > 1.6 * r.at('user.p99', 30) && Math.abs(r.at('user.p50', 90) - r.at('user.p50', 30)) < 3,
@@ -86,9 +100,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'The TTL is 3,600 s. You lower it to 30 s and move the site one minute later. How long can visitors be lost?',
-      options: ['About 30 seconds', 'About a minute', 'About an hour'],
-      answer: 2,
-      why: 'Resolvers that asked just before you lowered it were told they may keep the answer for an hour. The new TTL only reaches them when the old one runs out.',
+      of: [
+        [
+          'About an hour',
+          'Yes. Resolvers that asked just before you lowered it were told they may keep the answer for an hour. The new TTL only reaches them when the old one runs out.',
+        ],
+        [
+          'About a minute',
+          'Only those who ask after the change hear of the 30 seconds. The others were told an hour, and they keep to it.',
+        ],
+        [
+          'About 30 seconds',
+          'That is true for everybody who asked after you lowered it. The others still have an hour on their clock.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) =>
       r.at('stale', 63) > 0.95 &&
@@ -146,9 +172,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'Logs say `dial tcp 10.0.20.15:5432: i/o timeout`. What do you check first?',
-      options: ['Whether PostgreSQL crashed', 'Security groups, network policies and routes', 'The database password'],
-      answer: 1,
-      why: 'A crashed process on a live machine refuses at once. A wrong password is a polite, fast error. Only a path that drops packets is silent.',
+      of: [
+        [
+          'Whether something drops the packets',
+          'Yes: security groups, network policies, routes. Only a path that drops packets is silent.',
+        ],
+        [
+          'Whether PostgreSQL has crashed',
+          'A crashed process on a machine that is running refuses at once. You would read “connection refused”.',
+        ],
+        [
+          'Whether the password is right',
+          'A wrong password is a polite, fast error. To give it, the database has to be reached first.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) => r.at('checkout.busy', 100) > 0.9 && r.vs[0].at('checkout.busy', 100) < 0.3,
   },
@@ -189,9 +227,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'Which of these names needs the fewest questions from a pod with default settings?',
-      options: ['api.payments.example', 'api.payments.example. (with a dot at the end)', 'payments'],
-      answer: 1,
-      why: 'The dot at the end means "this name is complete". No endings are tried: one IPv4 and one IPv6 question.',
+      of: [
+        [
+          'api.payments.example. (dot at the end)',
+          'Yes. The dot means “this name is complete”. No endings are tried: one question for IPv4 and one for IPv6.',
+        ],
+        [
+          'api.payments.example (no dot)',
+          'It has two dots, and the default asks for five. So every ending is tried first, and the real name last.',
+        ],
+        [
+          'payments.shop (another namespace)',
+          'The first ending gives `payments.shop.default.svc…`, which does not exist. The second one is right, so it needs twice as many questions.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) =>
       Math.abs(avg(r.span('dns.outside', 30, 60)) / avg(r.span('pay.arr', 30, 60)) - 10) < 0.01 &&
@@ -245,9 +295,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'A pod uses 40% of its CPU limit and has a bad p99. What do you look at next?',
-      options: ['Nothing about CPU, 40% is fine', 'The share of throttled periods', 'Memory'],
-      answer: 1,
-      why: 'Average use cannot rule throttling out. The kernel counts throttled slices for you.',
+      of: [
+        [
+          'How often it is throttled',
+          'Yes. Average use cannot rule throttling out. The kernel counts throttled slices for you.',
+        ],
+        [
+          'Its memory, as the CPU is fine',
+          'At 40% on average the CPU can still be stopped many times a second. Short of memory, it would be killed, not slow.',
+        ],
+        [
+          'Its network, as the CPU is fine',
+          'Perhaps later. First look at how often it is throttled, because 40% on average does not rule that out.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) => r.at('catalog.p99', 140) < 0.5 * r.at('catalog.p99', 50) && r.at('catalog.util', 50) < 0.6,
   },
@@ -295,13 +357,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'A pod restarts with exit code 137 and its logs end mid-sentence. What happened?',
-      options: [
-        'The app crashed on an exception',
-        'It was killed from outside, most likely for memory',
-        'Its liveness probe passed',
+      of: [
+        [
+          'It was killed, most likely for memory',
+          'Yes. 137 is 128 + 9: SIGKILL. A process cannot log anything about a SIGKILL, so the log simply stops.',
+        ],
+        [
+          'It crashed on an error that nobody caught',
+          'Then the error would be the last thing in the log, and the exit code would be 1.',
+        ],
+        [
+          'Its liveness probe failed three times',
+          'Then it is asked to stop first, and the events say so. The log would usually end with a goodbye.',
+        ],
       ],
-      answer: 1,
-      why: '137 is 128 + 9: SIGKILL. A process cannot log anything about a SIGKILL, so the log simply stops.',
+      a: 0,
     },
     expect: (r) => {
       const s = r.span('catalog.mem', 60, 900);
@@ -364,9 +434,18 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'Pods keep getting evicted from different nodes, one after another. What is the most useful question?',
-      options: ['Which node is faulty?', 'What do the evicted pods have in common?', 'Do we need bigger disks?'],
-      answer: 1,
-      why: 'A bad node fails alone. A bad workload takes a new node down each time it lands.',
+      of: [
+        [
+          'What do the evicted pods have in common?',
+          'Yes. A bad node fails alone. A bad workload takes a new node down each time it lands.',
+        ],
+        [
+          'Which of the nodes has the faulty disk?',
+          'Several nodes in a row rarely break by chance. Something is travelling between them.',
+        ],
+        ['How large would the disks have to be?', 'That buys time. What is filling them fills the bigger ones too.'],
+      ],
+      a: 0,
     },
     expect: (r) =>
       ['a', 'b', 'c'].filter((z) => {
@@ -412,9 +491,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'A service runs at 90% and feels fine. Traffic grows by 5%. What happens to waiting time?',
-      options: ['Up about 5%', 'Roughly doubles', 'No change until 100%'],
-      answer: 1,
-      why: '0.9 / 0.1 = 9. At 94.5%: 0.945 / 0.055 = 17. Five per cent more traffic, twice the wait.',
+      of: [
+        [
+          'It roughly doubles',
+          'Yes. 0.9 / 0.1 = 9. At 94.5% it is 0.945 / 0.055 = 17. Five per cent more traffic, twice the wait.',
+        ],
+        [
+          'It grows by about 5%',
+          'Work grows by 5%. What is left free shrinks by almost half, and waiting depends on what is free.',
+        ],
+        [
+          'It stays, up to 100%',
+          'Visitors do not come evenly. Close to 100% there is no quiet moment in which a queue could empty.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) => {
       const a = r.at('user.p99', 90);
@@ -459,9 +550,15 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'You get 50 calls a second and each takes 200 ms. How many workers are busy on average?',
-      options: ['10', '50', '250'],
-      answer: 0,
-      why: '50 per second times 0.2 seconds is 10. If the calls start taking 2 seconds you need 100, with no change in traffic at all.',
+      of: [
+        [
+          '10',
+          'Yes. 50 per second times 0.2 seconds is 10. If the calls start taking 2 seconds you need 100, with no change in traffic at all.',
+        ],
+        ['50', 'That would be right if each call took a whole second. They take a fifth of one.'],
+        ['250', 'Multiply the calls by their time in seconds: 50 × 0.2, not 50 / 0.2.'],
+      ],
+      a: 0,
     },
     expect: (r) => r.at('browse', 180) < 0.2 && r.vs[0].at('browse', 180) > 0.95,
   },
@@ -497,9 +594,18 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'A 4-core database is at 100% CPU with 150 active queries. Which change is most likely to help right now?',
-      options: ['Raise max_connections', 'Let fewer queries in at once', 'Add more application pods'],
-      answer: 1,
-      why: 'The other two lengthen the queue. Only less work, or cheaper work, gets a saturated CPU back.',
+      of: [
+        ['Let fewer queries in at once', 'Yes. Only less work, or cheaper work, gets a saturated CPU back.'],
+        [
+          'Raise `max_connections` on the database',
+          'Then more queries share the same four cores, and each of them takes longer.',
+        ],
+        [
+          'Add more pods, to share the work',
+          'The pods are not what is full. More of them send more queries to the same four cores.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) =>
       avg(r.span('good', 120, 240)) + 0.04 < avg(r.vs[0].span('good', 120, 240)) &&
@@ -558,13 +664,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'You restart all the web pods and the load is suddenly even. Is it fixed?',
-      options: [
-        'Yes, the connections were stale',
-        'For now. They reconnected and got luckier this time',
-        'No, restarting web cannot change catalog',
+      of: [
+        [
+          'For now. They got luckier this time',
+          'Yes. They reconnected, and restarting rolls the dice again. The next restart, or the next scale-up, rolls them once more.',
+        ],
+        [
+          'Yes. The old connections were broken',
+          'They worked well, that is why they were kept. New ones are spread by chance and then kept again.',
+        ],
+        [
+          'No. Restarting web cannot change that',
+          'It can: every new pod opens new connections, and they land somewhere else.',
+        ],
       ],
-      answer: 1,
-      why: 'Restarting rolls the dice again. The next scale-up, or the next restart, rolls them once more.',
+      a: 0,
     },
     expect: (r) =>
       r.at('catalog.hot', 190) > 0.95 &&
@@ -622,9 +736,18 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'Your site answers 503, at once, for every page. Where do you look first?',
-      options: ['The application’s stack traces', 'Why no pod is ready', 'The timeouts'],
-      answer: 1,
-      why: 'Instant and everywhere means that nobody was asked. A Service whose label selector matches no pods looks exactly like this.',
+      of: [
+        [
+          'Why no pod is ready',
+          'Yes. Instant and everywhere means that nobody was asked. A Service whose label selector matches no pods looks exactly like this.',
+        ],
+        [
+          'What the application logged',
+          'The application was never asked, so its log is silent. That is a clue in itself.',
+        ],
+        ['Whether the timeouts are too short', 'A timeout takes time, and it gives 504. These come at once.'],
+      ],
+      a: 0,
     },
     expect: (r) =>
       r.at('gw.502', 40) > 0.95 && r.at('gw.503', 40) < 0.01 && r.at('gw.503', 60) > 0.95 && r.at('good', 95) > 0.98,
@@ -668,9 +791,18 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'A line in the NGINX log says `tried=10.0.1.5:8080, 10.0.2.9:8080 said=502, 200`. What did the visitor see?',
-      options: ['An error page', 'The page, after one failed attempt', 'Two pages'],
-      answer: 1,
-      why: 'The commas are attempts. Your error rate looks perfect while a pod is broken, so count the attempts too, or you will find out when a second pod breaks.',
+      of: [
+        [
+          'The page, after one failed attempt',
+          'Yes. The commas are attempts. Your error rate looks perfect while a pod is broken, so count the attempts too, or you will find out when a second pod breaks.',
+        ],
+        [
+          'An error page, because one pod said 502',
+          'NGINX kept the 502 to itself and asked another pod. The last code is what the visitor got.',
+        ],
+        ['The error first, and then the page', 'A visitor gets one answer. NGINX waited until it had a good one.'],
+      ],
+      a: 0,
     },
     expect: (r) =>
       Math.max(...r.span('bad', 30, 90)) < 0.01 &&
@@ -718,13 +850,18 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'NGINX tries up to 3 pods and waits up to 5 seconds for each. The AWS load balancer in front gives up after 10. All pods hang. What do visitors get?',
-      options: [
-        'A 504 from NGINX after 15 seconds',
-        'A 504 from the load balancer after 10 seconds',
-        'The page, from the third pod',
+      of: [
+        [
+          'A 504 from the load balancer after 10 s',
+          'Yes. The outermost clock wins, and NGINX goes on working for nobody. Timeouts should get shorter as you go inwards.',
+        ],
+        [
+          'A 504 from NGINX after 15 s, when all three failed',
+          'NGINX would send it, but after 10 seconds nobody in front of it is listening any more.',
+        ],
+        ['The page from the third pod, a little late', 'All pods hang, so the third one has no page either.'],
       ],
-      answer: 1,
-      why: 'The outermost clock wins, and NGINX goes on working for nobody. Timeouts should get shorter as you go inwards.',
+      a: 0,
     },
     expect: (r) =>
       r.at('gw.none', 45) > 0.25 &&
@@ -779,9 +916,18 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'Error rate up, median latency **down**, and nobody deployed. What do you suspect?',
-      options: ['A pod that fails fast and attracts traffic', 'A faster database', 'Fewer visitors'],
-      answer: 0,
-      why: 'Errors are often faster than answers. Always measure the latency of successful requests separately from the latency of failures.',
+      of: [
+        [
+          'A pod that fails fast and attracts traffic',
+          'Yes. Errors are often faster than answers. Always measure the latency of successful requests separately from the latency of failures.',
+        ],
+        [
+          'A database that has become faster since then',
+          'That would explain the latency. It would not explain the errors.',
+        ],
+        ['Fewer visitors, so that everything is quicker', 'That would not make errors more frequent.'],
+      ],
+      a: 0,
     },
     expect: (r) =>
       avg(r.span('gw.500', 40, 110)) > 0.5 &&
@@ -851,9 +997,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'web has 9 pods, web-next has 1. The weights are 50 and 50. How much does the one web-next pod get?',
-      options: ['A tenth of all requests', 'Half of all requests', 'The weights are refused'],
-      answer: 1,
-      why: 'Weights are shares of traffic, whatever stands behind them. That is what makes a 1% canary possible with two pods, and what crushes a single pod at 50%.',
+      of: [
+        [
+          'Half of all requests',
+          'Yes. Weights are shares of traffic, whatever stands behind them. That is what makes a 1% canary possible with two pods, and what crushes a single pod at 50%.',
+        ],
+        [
+          'A tenth, as it is one pod of ten',
+          'That is how one Service with ten pods would share. Here the weights share first, and only then the pods.',
+        ],
+        [
+          'None, as the weights must add up to 100',
+          'They do add up to 100 here, and they would not have to. Only their proportion counts.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) => Math.abs(r.at('gw.500', 80) - 0.1) < 0.005 && r.at('gw.500', 25) === 0 && r.at('good', 80) > 0.88,
   },
@@ -898,13 +1056,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'Why not simply have Kubernetes tell the proxy first and stop the pod afterwards?',
-      options: [
-        'It would be too slow',
-        'It does not know who is watching, so it cannot wait for them',
-        'It does, if readiness probes are set',
+      of: [
+        [
+          'It does not know who is still sending',
+          'Yes. Proxies, meshes, DNS and cloud load balancers all watch in their own time. Kubernetes announces and moves on, so the one who can wait is the pod.',
+        ],
+        [
+          'Every deploy would take much too long',
+          'Some seconds per pod would be fine. Kubernetes just has nobody to wait for: it does not know who is watching.',
+        ],
+        [
+          'It does that already, if there are probes',
+          'Probes tell Kubernetes about the pod. They tell it nothing about who is still sending.',
+        ],
       ],
-      answer: 1,
-      why: 'Proxies, meshes, DNS and cloud load balancers all watch in their own time. Kubernetes announces and moves on, so the one who can wait is the pod.',
+      a: 0,
     },
     expect: (r) => r.at('gw.count', 160) > 100 && r.vs[0].at('gw.count', 160) < 1 && r.at('good', 160) > 0.98,
   },
@@ -936,9 +1102,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'A node dies. When do its pods start somewhere else, with default settings?',
-      options: ['Within seconds', 'After about 50 seconds', 'After about 6 minutes'],
-      answer: 2,
-      why: '50 seconds to be declared NotReady, then a 300 second toleration before the pods are evicted and replaced.',
+      of: [
+        [
+          'After about 6 minutes',
+          'Yes. 50 seconds until it is declared NotReady, then a 300 second toleration before the pods are evicted and replaced.',
+        ],
+        [
+          'After about 50 seconds',
+          'That is when the node is declared NotReady. Then the pods are tolerated there for another 300 seconds.',
+        ],
+        [
+          'Within a few seconds',
+          'Kubernetes cannot tell a dead node from a lost message, so it waits before it does something about it.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) =>
       r.at('bad', 45) > 0.3 &&
@@ -980,9 +1158,15 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'Which of these belongs in a liveness probe?',
-      options: ['Can I reach the database?', 'Is my event loop still turning?', 'Is the payment company up?'],
-      answer: 1,
-      why: 'Only the second is fixed by a restart.',
+      of: [
+        ['Does my event loop still turn?', 'Yes. It is the only one of the three that a restart can fix.'],
+        [
+          'Can I reach the database?',
+          'If not, a restart of this pod changes nothing, and all pods would be restarted at once.',
+        ],
+        ['Does the payment company answer?', 'It is not even your program. A restart cannot bring it back.'],
+      ],
+      a: 0,
     },
     expect: (r) =>
       Math.min(...r.span('good', 30, 200)) < 0.05 &&
@@ -1036,9 +1220,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'What does an autoscaling target of 60% CPU really buy you?',
-      options: ['Lower cost', 'Time: 40% spare while new pods start', 'Faster requests'],
-      answer: 1,
-      why: 'The gap between target and 100% is what carries you through the delay. A 90% target scales just as fast and has nothing to live on meanwhile.',
+      of: [
+        [
+          'Time, while new pods start',
+          'Yes. The gap between target and 100% carries you through the delay. A 90% target scales just as fast and has nothing to live on meanwhile.',
+        ],
+        [
+          'A lower bill at the end of the month',
+          'It costs more: you pay for pods that are not fully used. What you buy is time.',
+        ],
+        [
+          'Faster requests on a normal day',
+          'A little, perhaps. What it is for is the minute in which new pods are on their way.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) =>
       Math.max(...r.span('bad', 40, 200)) > 0.5 &&
@@ -1087,9 +1283,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'You fixed an outage with kubectl and auto-sync off. It is calm now. What is left to do?',
-      options: ['Nothing, it works', 'Put the change in git and turn auto-sync back on', 'Delete the Argo CD app'],
-      answer: 1,
-      why: 'Otherwise the next deploy, or the next colleague, silently brings the outage back.',
+      of: [
+        [
+          'Change Git, then turn sync back on',
+          'Yes. Otherwise the next deploy, or the next colleague, silently brings the outage back.',
+        ],
+        [
+          'Leave sync off, so that it stays fixed',
+          'Then the next real release does not arrive either, and nobody knows why.',
+        ],
+        [
+          'Turn sync back on, and it keeps the fix',
+          'It would undo the fix within seconds, because Git still asks for the broken version.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) =>
       Math.max(...r.span('web.pods', 15, 25)) === 12 && r.at('web.pods', 50) === 6 && r.vs[0].at('web.pods', 58) === 12,
@@ -1126,9 +1334,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'Your deploys cause a short burst of 502s even with a readiness probe. What is the usual second cause?',
-      options: ['Old pods stop before traffic stops coming to them', 'Too many replicas', 'The image is too large'],
-      answer: 0,
-      why: 'Removing an endpoint takes a moment to reach every proxy. A short preStop pause and finishing open requests on SIGTERM closes that gap.',
+      of: [
+        [
+          'Old pods stop too early',
+          'Yes. Removing an endpoint takes a moment to reach every proxy. A short preStop pause and finishing open requests on SIGTERM closes that gap.',
+        ],
+        [
+          'New pods start too slowly',
+          'The readiness probe takes care of that. They get no traffic until they are ready.',
+        ],
+        [
+          'The image takes too long to load',
+          'Then the deploy takes longer. The old pods go on serving, so nobody sees a 502.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) => Math.max(...r.span('bad', 20, 120)) > 0.9 && Math.max(...r.vs[0].span('bad', 20, 120)) < 0.05,
   },
@@ -1176,9 +1396,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'Which change can a one-pod canary **not** protect you from?',
-      options: ['A crash on start-up', 'A higher error rate', 'A database migration it runs'],
-      answer: 2,
-      why: 'A canary limits who runs the new code. A migration changes the data everyone shares, however few pods run it.',
+      of: [
+        [
+          'A database migration that it runs',
+          'Yes. A canary limits who runs the new code. A migration changes the data everyone shares, however few pods run it.',
+        ],
+        [
+          'A crash a few seconds after it starts',
+          'Then one pod of ten crashes, and you stop there. That is what it is for.',
+        ],
+        [
+          'A higher error rate on a rare page',
+          'It needs more time to show, and still only one visitor in ten can meet it.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) => {
       const x = r.at('spent', 630) / r.vs[0].at('spent', 630);
@@ -1229,13 +1461,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'Autoscaling is on, `replicas: 6` is in the chart, and self-heal is **off**. When does it bite?',
-      options: [
-        'Never',
-        'At every deploy: the service drops to 6 pods in the middle of a busy day',
-        'Only when a node dies',
+      of: [
+        [
+          'At every deploy, busy day or not',
+          'Yes. Without self-heal nobody corrects the number until the next sync. Then it is set to 6, whatever the traffic is doing.',
+        ],
+        [
+          'Never, because self-heal is off',
+          'That only stops it between deploys. The next sync writes all of the file again, and the 6 is in it.',
+        ],
+        [
+          'Only when a machine dies',
+          'Then Kubernetes replaces the pods that are missing. The number that is wanted stays as it was.',
+        ],
       ],
-      answer: 1,
-      why: 'Without self-heal nobody corrects the number until the next sync. Then it is set to 6, whatever the traffic is doing.',
+      a: 0,
     },
     expect: (r) => {
       const s = r.span('web.pods', 20, 180);
@@ -1306,13 +1546,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'It is 3 in the morning and you must change something in the AWS console. What do you do before going back to bed?',
-      options: [
-        'Nothing, it can wait for the retrospective',
-        'Write the same change into the Terraform files',
-        'Run terraform apply to save it',
+      of: [
+        [
+          'Write the same change into the files',
+          'Yes. Two minutes now, or somebody’s next apply opens the hole again.',
+        ],
+        [
+          'Run `terraform apply`, to save it',
+          'That does the opposite of saving: it puts the old value back, because the files still say so.',
+        ],
+        [
+          'Nothing, it can wait for the retrospective',
+          'Until then, anybody who runs an apply undoes your change without knowing it.',
+        ],
       ],
-      answer: 1,
-      why: 'Applying without changing the files does the opposite of saving: it puts the old value back.',
+      a: 0,
     },
     expect: (r) =>
       r.at('nodes', 50) === 5 &&
@@ -1347,9 +1595,12 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'A page makes 20 calls to a service whose p99 is 1 s. Roughly how many page views hit at least one slow call?',
-      options: ['1%', '18%', '50%'],
-      answer: 1,
-      why: '1 - 0.99^20 is about 18%. The more pieces a page has, the more ordinary the tail becomes.',
+      of: [
+        ['About 18%', 'Yes. 1 − 0.99^20 is about 18%. The more pieces a page has, the more ordinary the tail becomes.'],
+        ['About 1%', 'That is the chance for one call. The page makes twenty of them.'],
+        ['About 50%', 'It would take almost 70 calls to get there.'],
+      ],
+      a: 0,
     },
     expect: (r) =>
       Math.abs(r.at('catalog.p50', 150) - r.at('catalog.p50', 50)) < 1 &&
@@ -1395,9 +1646,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'Why check a long window (1 hour) **and** a short one (5 minutes) before paging?',
-      options: ['To be twice as sure it is real and still happening', 'Because Prometheus needs two', 'To page faster'],
-      answer: 0,
-      why: 'The long window proves it matters. The short one proves it is not already over, so you are not woken for history.',
+      of: [
+        [
+          'To know it is real, and still going on',
+          'Yes. The long window proves it matters. The short one proves it is not already over, so you are not woken for history.',
+        ],
+        [
+          'To be paged sooner than with one window',
+          'Two conditions can only be slower than one. What they buy is fewer false alarms.',
+        ],
+        [
+          'To see how the hour compares with a normal one',
+          'Neither window knows what is normal. Both compare with the promise.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) => {
       const b = (r.at('spent', 590) - r.at('spent', 90)) / 500 / 0.001;
@@ -1433,9 +1696,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'Queue depth is high but the oldest message is only 20 seconds old. What is going on?',
-      options: ['The worker is broken', 'It is busy and keeping up', 'Messages are being lost'],
-      answer: 1,
-      why: 'Depth alone says nothing. A big, fast queue is healthy. A small one that is getting older is not.',
+      of: [
+        [
+          'It is busy and keeping up',
+          'Yes. Depth alone says nothing. A big, fast queue is healthy. A small one that is getting older is not.',
+        ],
+        [
+          'The worker has stopped working',
+          'Then the oldest message would get older every second. It is only 20 seconds old.',
+        ],
+        [
+          'Messages are being lost on the way',
+          'Then there would be few of them, not many. Lost messages do not make a queue longer.',
+        ],
+      ],
+      a: 0,
     },
     expect: (r) => Math.min(...r.span('good', 30, 900)) > 0.99 && r.at('queue.age', 890) > 480,
   },
@@ -1468,13 +1743,21 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'CPU on every machine drops by half during an incident. What is that?',
-      options: [
-        'Good news',
-        'A sign that work is no longer reaching the machines, or is stuck waiting',
-        'The autoscaler working',
+      of: [
+        [
+          'Work no longer reaches the machines',
+          'Yes, or everybody is waiting for one thing. A drop is as loud as a spike.',
+        ],
+        [
+          'The incident is over, things are calmer',
+          'Check that with your visitors. If they still see errors, the quiet means that their requests go nowhere.',
+        ],
+        [
+          'The autoscaler has added new machines',
+          'New machines share the work. They do not halve it on every machine in one step.',
+        ],
       ],
-      answer: 1,
-      why: 'A drop is as loud as a spike. Work went somewhere else, or everyone is waiting on one thing.',
+      a: 0,
     },
     expect: (r) =>
       r.at('bad', 200) > 0.08 &&
@@ -1539,9 +1822,15 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'With a 10% retry budget in every internal layer, what is the worst amplification from three layers?',
-      options: ['About 1.3 times', '10 times', '27 times'],
-      answer: 0,
-      why: '1.1 x 1.1 x 1.1 is about 1.33. Retries still cover the odd lost packet, and can no longer cover an outage in more traffic.',
+      of: [
+        [
+          'About 1.3 times',
+          'Yes. 1.1 × 1.1 × 1.1 is about 1.33. Retries still cover the odd lost packet, and can no longer cover an outage in more traffic.',
+        ],
+        ['About 3.3 times', 'The layers multiply, and each only adds a tenth: 1.1 × 1.1 × 1.1.'],
+        ['About 27 times', 'That is three tries in every layer without a budget. The budget is what prevents it.'],
+      ],
+      a: 0,
     },
     expect: (r) => Math.abs(r.w.edges['catalog>db'].sent / r.w.edges['users>web'].first - 27) < 1,
   },
@@ -1591,13 +1880,15 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'The slow database recovered ten minutes ago and the site is still down. What is the best next step?',
-      options: [
-        'Keep looking for what is still broken',
-        'Cut incoming traffic briefly, then let it back',
-        'Add more application pods',
+      of: [
+        ['Cut incoming traffic, then let it back', 'Yes. Nothing is still broken except the loop.'],
+        [
+          'Keep looking for what is still broken',
+          'Nothing is. The waiting visitors themselves are the load, and each failure makes them ask again.',
+        ],
+        ['Add more pods, to work through the rest', 'More pods add more callers to the same queue.'],
       ],
-      answer: 1,
-      why: 'Nothing is still broken except the loop. More pods add more callers to the same queue.',
+      a: 0,
     },
     expect: (r) =>
       r.at('buy', 290) < 0.1 && r.at('db.asked', 280) > 1.5 * r.at('db.asked', 10) && r.vs[0].at('buy', 290) > 0.98,
@@ -1642,9 +1933,12 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'Your cache hit rate goes from 98% to 96%. How much does the load on the database change?',
-      options: ['2%', 'It doubles', 'It halves'],
-      answer: 1,
-      why: 'The database sees only misses. They went from 2% to 4%.',
+      of: [
+        ['It doubles', 'Yes. The database sees only misses. They went from 2% to 4%.'],
+        ['It grows by 2%', 'Look at the misses: they went from 2 in a hundred to 4.'],
+        ['It hardly changes', 'Two points sound small. For the database it is twice as much.'],
+      ],
+      a: 0,
     },
     expect: (r) => r.at('browse', 290) < 0.2 && r.vs[0].at('browse', 290) > 0.98 && r.vs[0].at('redis.hit', 290) > 0.8,
   },
@@ -1688,9 +1982,15 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'You move from three zones to two, with the same total capacity. How high may normal load be, to survive losing one at 80%?',
-      options: ['80%', '53%', '40%'],
-      answer: 2,
-      why: 'The survivor has to carry everything: 2 x 40% = 80%. Fewer, larger zones make redundancy more expensive.',
+      of: [
+        [
+          '40%',
+          'Yes. The survivor has to carry everything: 2 × 40% = 80%. Fewer, larger zones make redundancy more expensive.',
+        ],
+        ['53%', 'That is right for three zones, where two survive. Here only one is left.'],
+        ['80%', 'Then the one that is left would need 160%.'],
+      ],
+      a: 0,
     },
     expect: (r) => {
       const u = avg(r.span('web.util', 180, 240));
@@ -1756,9 +2056,18 @@ export const EXPERIMENTS = [
     ],
     quiz: {
       q: 'You are first to respond. A deploy went out 4 minutes before the alert. What do you do first?',
-      options: ['Read the diff to confirm that it is the cause', 'Roll it back, then read the diff', 'Call the author'],
-      answer: 1,
-      why: 'If it was the deploy, you just ended the outage. If not, you ruled out the likeliest cause in a minute and lost nothing.',
+      of: [
+        [
+          'Roll it back, then read the diff',
+          'Yes. If it was the deploy, you just ended the outage. If not, you ruled out the likeliest cause in a minute and lost nothing.',
+        ],
+        [
+          'Read the diff, to be sure it is the cause',
+          'Visitors wait while you read. Going back answers the same question, and faster.',
+        ],
+        ['Call the author, who knows it best', 'They may be asleep. You can undo a deploy without understanding it.'],
+      ],
+      a: 0,
     },
     expect: (r) =>
       r.at('buy', 400) > 0.98 &&
@@ -1800,17 +2109,27 @@ export const EXPERIMENTS = [
     real: [['slo', 'What is left. Read it before the release meeting, not after the outage.']],
     quiz: {
       q: 'The budget is used up with ten days to go. What should change?',
-      options: [
-        'The target, it is clearly too strict',
-        'Work goes to reliability, and only safe changes ship until it recovers',
-        'Nothing, budgets are guidance',
+      of: [
+        [
+          'Only safe changes ship until it recovers',
+          'Yes, and the work goes to reliability. A budget with no consequence is a graph. Agree on the consequence in advance, and let the number make the decision.',
+        ],
+        [
+          'The target becomes lower, it was too strict',
+          'Perhaps one day, if visitors are happy with less. Not because you missed it this month.',
+        ],
+        [
+          'Nothing, a budget is there for guidance',
+          'Then it was a graph. Agree in advance on what happens when it is used up.',
+        ],
       ],
-      answer: 1,
-      why: 'A budget with no consequence is a graph. Agree on the consequence in advance, and let the number make the decision.',
+      a: 0,
     },
     expect: (r) => r.at('spent', 230) > 0.5 && r.at('spent', 230) < 6,
   },
 ];
+
+shuffle(EXPERIMENTS.map((e) => e.quiz));
 
 export const byId = (id) => EXPERIMENTS.find((e) => e.id === id);
 export const defaults = (e) => Object.fromEntries(Object.entries(e.knobs || {}).map(([k, v]) => [k, v.of[0]]));

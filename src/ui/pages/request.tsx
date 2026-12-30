@@ -83,7 +83,9 @@ export function RequestPage() {
   const dead = x.dead?.(w);
   const times = H.map((h) => h.ms(w));
   const out = useMemo(() => shown(w, x.cmd) as Element, [w, x]);
-  useEffect(() => board.update(frame(w)), [board, w]);
+  useEffect(() => {
+    board.update(frame(w));
+  }, [board, w]);
   useEffect(() => {
     for (const k in board.el) board.el[k].el.classList.toggle('away', k !== x.at);
   });
