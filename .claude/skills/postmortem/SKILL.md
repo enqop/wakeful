@@ -2,18 +2,18 @@
 name: postmortem
 description: Review the person's own post-mortem after an incident the way a careful senior engineer would. Use after an incident is closed, or when they ask for feedback on a write-up.
 argument-hint: [incident name]
-allowed-tools: Bash(node bin/outagemedic.mjs *) Read
+allowed-tools: Bash(node bin/wakeful.mjs *) Read
 ---
 
 Drafts so far:
 
-!`node bin/outagemedic.mjs drafts`
+!`node bin/wakeful.mjs drafts`
 
 Which one: $ARGUMENTS
 
-If the one they mean is not there, `node bin/outagemedic.mjs over` writes one with the timeline filled in, for the last incident, also when it was played in the browser. If the parts in their own words are still empty, ask them to write those first: writing is where the thinking happens, and it cannot be delegated.
+If the one they mean is not there, `node bin/wakeful.mjs over` writes one with the timeline filled in, for the last incident, also when it was played in the browser. If the parts in their own words are still empty, ask them to write those first: writing is where the thinking happens, and it cannot be delegated.
 
-`node bin/outagemedic.mjs over --json` has the facts of the last incident: what each move did, tested by replaying the incident without it, what they believed and when, and what it really was. Check the draft against them.
+`node bin/wakeful.mjs over --json` has the facts of the last incident: what each move did, tested by replaying the incident without it, what they believed and when, and what it really was. Check the draft against them.
 
 A good review asks what the author could not see from inside:
 

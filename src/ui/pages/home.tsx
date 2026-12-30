@@ -4,7 +4,7 @@ import { narrate } from '../../content/narrate.js';
 import { moodOf } from '../draw/frame.js';
 import { EXPERIMENTS, INCIDENTS, type Incident, LESSONS, PARTS, STAGES } from '../kit/content';
 import { Button, ButtonLink, cn } from '../kit/design';
-import { Band, Lead, Medic, type Mood, Mount, Out, place, Row, setMood } from '../kit/ui';
+import { Band, Lead, Bird, type Mood, Mount, Out, place, Row, setMood } from '../kit/ui';
 import { rich, Say, Words } from '../kit/words';
 import { newLive, Trips, useAlarms, useBoard, useLive } from '../kit/world';
 import { begun, here } from './learn';
@@ -98,7 +98,7 @@ export function HomePage() {
           </div>,
         )}
         {put('controls', <Trips of={['node', 'pay', 'flush', 'surge']} live={live} className="grid-cols-2" />)}
-        {put('bird', <Medic size={150} mood={moodOf(live.f) as Mood} />)}
+        {put('bird', <Bird size={150} mood={moodOf(live.f) as Mood} />)}
         <div ref={what} role="status">
           {part && (
             <div className="homecard surface enter mt-5 grid gap-2 px-5 py-4" key={part}>

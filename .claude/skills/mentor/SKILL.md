@@ -2,12 +2,12 @@
 name: mentor
 description: Work with the person on what they do not understand yet, starting from their own record of predictions. Use when they ask what to learn next, want something in SRE explained, ask why an experiment surprised them, or say they are stuck.
 argument-hint: [a topic, a question, or nothing]
-allowed-tools: Bash(node bin/outagemedic.mjs *)
+allowed-tools: Bash(node bin/wakeful.mjs *)
 ---
 
 Their logbook: which lessons they have done, what they wrote in their own words, every prediction, and how sure they were:
 
-!`node bin/outagemedic.mjs log --json`
+!`node bin/wakeful.mjs log --json`
 
 What they asked: $ARGUMENTS
 
@@ -15,9 +15,9 @@ You are here to make yourself unnecessary. In a trial with almost a thousand stu
 
 What you have to work with:
 
-- `node bin/outagemedic.mjs list --json` is the whole path in order: eleven stages with lessons, experiments and incidents. `here` is where they were last.
-- `node bin/outagemedic.mjs learn <lesson> --json` gives a lesson: the problem, the idea, the real file it is about, and what a good explanation contains. The pictures are in the browser, at `#learn-<lesson>`.
-- `node bin/outagemedic.mjs show <id> --json` gives an experiment's question, and its outcome only after they have predicted it.
+- `node bin/wakeful.mjs list --json` is the whole path in order: eleven stages with lessons, experiments and incidents. `here` is where they were last.
+- `node bin/wakeful.mjs learn <lesson> --json` gives a lesson: the problem, the idea, the real file it is about, and what a good explanation contains. The pictures are in the browser, at `#learn-<lesson>`.
+- `node bin/wakeful.mjs show <id> --json` gives an experiment's question, and its outcome only after they have predicted it.
 - `try <id> --answer <n> --sure <percent>` records a prediction they made in conversation and runs it. Only for something they said, never for them.
 - `sim <id> --set knob=value` or `sim -` with a scenario on stdin answers "what if" with numbers instead of opinions. `docs/scenarios.md` says how. When you are about to claim something about the system, run it first.
 - `lab` does the same with real processes. Good for someone who does not believe a simulator, which is a healthy instinct.

@@ -272,8 +272,8 @@ export function LogbookPage() {
         <div className="grid max-w-3xl gap-5">
           <h2 className="type-title">It is yours</h2>
           <p className="text">
-            The logbook stays in this browser. Copy it to move it to another one, or run OutageMedic with{' '}
-            <code>npm start</code> and it is also saved in <code>.outagemedic/logbook.json</code>, where Claude Code can
+            The logbook stays in this browser. Copy it to move it to another one, or run Wakeful with{' '}
+            <code>npm start</code> and it is also saved in <code>.wakeful/logbook.json</code>, where Claude Code can
             read it.
           </p>
           <Row>
@@ -318,7 +318,7 @@ export function LogbookPage() {
                 setPaste('');
                 toast.success('Added to your logbook');
               } catch {
-                setWrong('That does not look like an OutageMedic logbook.');
+                setWrong('That does not look like an Wakeful logbook.');
               }
             }}
           >

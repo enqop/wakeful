@@ -1,9 +1,9 @@
-// The medic on the night shift. A bird that hunts at night with enormous eyes, and
+// The bird on the night shift. It hunts at night with enormous eyes, and has
 // a lamp on its forehead that is lit while somebody is being paged.
 
 import { h } from './dom.js';
 
-export function medic(size = 40, mood = 'calm') {
+export function bird(size = 40, mood = 'calm') {
   const eye = (x) =>
     h(
       'g',
@@ -23,7 +23,7 @@ export function medic(size = 40, mood = 'calm') {
     );
   return h(
     'svg',
-    { class: 'medic', viewBox: '0 0 64 64', width: size, height: size, 'data-mood': mood, 'aria-hidden': 'true' },
+    { class: 'bird', viewBox: '0 0 64 64', width: size, height: size, 'data-mood': mood, 'aria-hidden': 'true' },
     h('path', { fill: '#6d5b4a', d: 'M10 64c-3-14-5-26-3-38C9 13 20 5 32 5s23 8 25 21c2 12 0 24-3 38z' }),
     h('path', { fill: '#574738', d: 'M16 64c-1-9-1-14 0-19l4 6 3-8 4 9 5-9 5 9 4-9 3 8 4-6c1 5 1 10 0 19z' }),
     h('path', {

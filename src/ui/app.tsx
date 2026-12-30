@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { experiment, incident, lesson, OLD, stage } from './kit/content';
 import { ColorModeButton, SiteHeader, Toaster } from './kit/design';
-import { Medic } from './kit/ui';
+import { Bird } from './kit/ui';
 import { DoorPage } from './pages/door';
 import { ExperimentPage } from './pages/experiment';
 import { HomePage } from './pages/home';
@@ -65,7 +65,7 @@ export function App() {
   }, []);
   const { title, nav, page } = route(id);
   useEffect(() => {
-    document.title = title ? `${title} · OutageMedic` : 'OutageMedic';
+    document.title = title ? `${title} · Wakeful` : 'Wakeful';
     if (!turn) return;
     scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
@@ -89,8 +89,8 @@ export function App() {
         actions={<ColorModeButton />}
         brand={
           <span className="flex items-center gap-2.5 type-heading">
-            <Medic size={42} />
-            OutageMedic
+            <Bird size={42} />
+            Wakeful
           </span>
         }
       />
@@ -102,7 +102,7 @@ export function App() {
         data-mode="dark"
         className="band type-small flex flex-wrap justify-between gap-x-7 gap-y-1 py-6"
       >
-        <span>OutageMedic. Nightjar and everyone who works there are made up.</span>
+        <span>Wakeful. Nightjar and everyone who works there are made up.</span>
         <span>Open source, MIT.</span>
       </footer>
       <Toaster />

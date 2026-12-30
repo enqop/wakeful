@@ -1,6 +1,6 @@
 {
   "permissions": {
-    "allow": ["Bash(node bin/outagemedic.mjs *)"]
+    "allow": ["Bash(node bin/wakeful.mjs *)"]
   },
   "hooks": {
     "PreToolUse": [

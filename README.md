@@ -1,17 +1,17 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/home-dark.png">
-  <img alt="OutageMedic: a control-room wall showing visitors flowing through an edge, a load balancer, web, catalog, checkout, a cache, a database and a queue, with red buttons to break things" src="docs/img/home-light.png">
+  <img alt="Wakeful: a control-room wall showing visitors flowing through an edge, a load balancer, web, catalog, checkout, a cache, a database and a queue, with red buttons to break things" src="docs/img/home-light.png">
 </picture>
 
-# OutageMedic
+# Wakeful
 
 Learn how real systems work, from "what is a server?" to being on call, on a production system you are allowed to break.
 
 Nightjar sells concert tickets. It has four services on Kubernetes, a database, a cache, a queue and a payment company it depends on, with Git, Argo CD and Terraform behind it. All of it runs in one browser tab, one second at a time. Nothing is scripted. Fill a queue and it overflows. Add retries and they pile up. Break one thing and watch it reach the others.
 
 ```sh
-git clone https://github.com/enqop/outagemedic
-cd outagemedic
+git clone https://github.com/enqop/wakeful
+cd wakeful
 npm install
 npm start            # Node 22 or newer. No account, no key, no cloud.
 ```
@@ -73,16 +73,16 @@ They are often compared as if you had to choose one of three. NGINX and Traefik 
 This part needs only Node, without `npm install`.
 
 ```sh
-node bin/outagemedic.mjs list              # the path, and where you are on it
-node bin/outagemedic.mjs learn docker      # a lesson, as plain text
-node bin/outagemedic.mjs page              # get paged, with a running clock
-node bin/outagemedic.mjs try three-tries   # an experiment
-node bin/outagemedic.mjs log               # were you right when you were sure?
-node bin/outagemedic.mjs sim my.json       # any scenario you can think of
-node bin/outagemedic.mjs lab retries       # the same idea with real processes and sockets
+node bin/wakeful.mjs list              # the path, and where you are on it
+node bin/wakeful.mjs learn docker      # a lesson, as plain text
+node bin/wakeful.mjs page              # get paged, with a running clock
+node bin/wakeful.mjs try three-tries   # an experiment
+node bin/wakeful.mjs log               # were you right when you were sure?
+node bin/wakeful.mjs sim my.json       # any scenario you can think of
+node bin/wakeful.mjs lab retries       # the same idea with real processes and sockets
 ```
 
-If an incident is open in the browser, `outagemedic look` shows the same one. `npm link` gives you `outagemedic` without the rest.
+If an incident is open in the browser, `wakeful look` shows the same one. `npm link` gives you `wakeful` without the rest.
 
 ## With Claude Code
 
@@ -112,7 +112,7 @@ None of it is needed. Everything else works without an AI and without a network.
 
 ## What it is not
 
-It will not teach your fingers a real cluster. For that, use a real one: [iximiuz Labs](https://labs.iximiuz.com), [Killercoda](https://killercoda.com) and [KodeKloud](https://kodekloud.com) give you machines in the browser, and [SadServers](https://sadservers.com) gives you broken ones. OutageMedic is for what those cannot show you in an afternoon: how a whole system behaves, over minutes, when several things that were each reasonable meet.
+It will not teach your fingers a real cluster. For that, use a real one: [iximiuz Labs](https://labs.iximiuz.com), [Killercoda](https://killercoda.com) and [KodeKloud](https://kodekloud.com) give you machines in the browser, and [SadServers](https://sadservers.com) gives you broken ones. Wakeful is for what those cannot show you in an afternoon: how a whole system behaves, over minutes, when several things that were each reasonable meet.
 
 ## Taking part
 

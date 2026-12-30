@@ -641,7 +641,7 @@ volumes:
           'A program that never rests, held at about 50% of one core.',
         ],
         ['docker rm -f greedy', 'Clean up.'],
-        ['node bin/outagemedic.mjs lab limits', 'The same with measurements: half busy, and already waiting.'],
+        ['node bin/wakeful.mjs lab limits', 'The same with measurements: half busy, and already waiting.'],
       ],
     },
   },

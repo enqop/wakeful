@@ -3,7 +3,7 @@
 # Traefik reads it and does the work. The "pods" are ordinary containers, and
 # you play the part of the kubelet by listing their addresses yourself.
 #   docker compose up -d     then   node ../gateway.mjs
-name: outagemedic-gateway
+name: wakeful-gateway
 x-pod: &pod
   image: node:22-alpine
   command: ['node', '/pod.mjs']

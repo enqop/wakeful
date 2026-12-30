@@ -2,7 +2,7 @@
 
 import { ArrowRight, Check } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
-import { medic } from '../draw/medic.js';
+import { bird } from '../draw/bird.js';
 import { picture } from '../draw/picture.js';
 import * as store from '../store.js';
 import {
@@ -111,14 +111,14 @@ export const Row = ({ className, ...props }: ComponentProps<'div'>) => (
 );
 
 export type Mood = 'calm' | 'watch' | 'page';
-/** The medic on the night shift. Its eyes say how the system is doing. */
-export function Medic({ size, mood = 'calm', className }: { size: number; mood?: Mood; className?: string }) {
-  const [node] = useState(() => medic(size, mood) as SVGElement);
+/** The bird on the night shift. Its eyes say how the system is doing. */
+export function Bird({ size, mood = 'calm', className }: { size: number; mood?: Mood; className?: string }) {
+  const [node] = useState(() => bird(size, mood) as SVGElement);
   useLayoutEffect(() => node.setAttribute('data-mood', mood), [node, mood]);
   return <Mount node={node} className={className} />;
 }
 /** The one in the header follows whatever is running on the page. */
-export const setMood = (mood: Mood) => document.querySelector('header .medic')?.setAttribute('data-mood', mood);
+export const setMood = (mood: Mood) => document.querySelector('header .bird')?.setAttribute('data-mood', mood);
 
 /** One of a few short options. Values can be anything. */
 export function Seg<T>({

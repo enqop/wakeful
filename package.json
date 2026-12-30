@@ -1,5 +1,5 @@
 {
-  "name": "outagemedic",
+  "name": "@enqop/wakeful",
   "version": "0.1.0",
   "description": "Learn how real systems work, from the very beginning, on a production system you are allowed to break.",
   "type": "module",
@@ -19,7 +19,7 @@
     "node": ">=20"
   },
   "bin": {
-    "outagemedic": "bin/outagemedic.mjs"
+    "wakeful": "bin/wakeful.mjs"
   },
   "scripts": {
     "start": "npm run --silent build && node bin/serve.mjs",

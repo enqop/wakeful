@@ -1,13 +1,14 @@
 // The logbook: every prediction, quiz answer and incident. It lives in this
-// browser. If OutageMedic was started with `npm start`, a copy also goes to
-// .outagemedic/logbook.json, where Claude Code can read it.
+// browser. If Wakeful was started with `npm start`, a copy also goes to
+// .wakeful/logbook.json, where Claude Code can read it.
 
 import * as B from '../content/book.js';
 
-const KEY = 'outagemedic.v1'; // before that: potoo.v1, its working name
+const KEY = 'wakeful.v1';
+const OLD = ['outagemedic.v1', 'potoo.v1']; // what it was called while it was being built
 let book = B.fresh();
 try {
-  book = { ...B.fresh(), ...JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('potoo.v1') || '{}') };
+  book = { ...B.fresh(), ...JSON.parse([KEY, ...OLD].map((k) => localStorage.getItem(k)).find(Boolean) || '{}') };
 } catch {
   /* private mode: keep it in memory */
 }
@@ -75,7 +76,7 @@ export function visit(hash) {
 }
 export function take(json) {
   const d = JSON.parse(json);
-  if (!B.isBook(d)) throw new Error('That is not an OutageMedic logbook.');
+  if (!B.isBook(d)) throw new Error('That is not an Wakeful logbook.');
   book = B.merge(book, d);
   save();
 }

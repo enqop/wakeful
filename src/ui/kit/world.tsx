@@ -20,7 +20,7 @@ export type BoardDrawing = {
 export const newBoard = (o: Record<string, unknown>) => new Drawing(o as object) as unknown as BoardDrawing;
 export const newLive = (scn: object, o: object) => new Live(scn, o as object) as unknown as Running;
 
-/** The big board, with places on it for a title, buttons and the medic. */
+/** The big board, with places on it for a title, buttons and the bird. */
 export function useBoard(o: Record<string, unknown> & { onpick?: (k: string) => void; places?: string[] }) {
   const onpick = useNewest((k: string) => o.onpick?.(k));
   const { board, at } = useThing(() => {

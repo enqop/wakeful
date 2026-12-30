@@ -21,9 +21,7 @@ const keep = (s, file) => files.keepSession({ ...s.save(), file: file || null })
 export function current({ over = false } = {}) {
   const saved = files.session();
   if (!saved || (!over && !running(saved)))
-    throw new Error(
-      'No incident is running. Start one with `outagemedic page`, or in the browser with `outagemedic start`.',
-    );
+    throw new Error('No incident is running. Start one with `wakeful page`, or in the browser with `wakeful start`.');
   const inc = files.find(saved.file || saved.id);
   if (!inc) throw new Error(`The incident "${saved.id}" is not here any more.`);
   return { s: new Session(inc, saved), saved, inc };
@@ -33,7 +31,7 @@ function mine() {
   const c = current();
   if (c.saved.by === 'browser')
     throw new Error(
-      'This incident is being worked on in the browser. From here you can look (`outagemedic look`, `outagemedic ask`), not act.',
+      'This incident is being worked on in the browser. From here you can look (`wakeful look`, `wakeful ask`), not act.',
     );
   return c;
 }
@@ -41,7 +39,7 @@ function mine() {
 export function choose(name, level) {
   if (name) {
     const x = files.find(name);
-    if (!x) throw new Error(`No incident called "${name}". See \`outagemedic list\`.`);
+    if (!x) throw new Error(`No incident called "${name}". See \`wakeful list\`.`);
     return x;
   }
   const closed = new Set(
@@ -76,11 +74,11 @@ export async function page(o) {
   say(
     'Time stands still until you do something. Each command takes 5 seconds.',
     '',
-    '  outagemedic look               the board',
-    '  outagemedic do "kubectl get pods"    run a command (`outagemedic do help` lists them)',
-    '  outagemedic wait 30            let time pass',
-    '  outagemedic call <where> <what> 75   write down what you think it is, and how sure you are',
-    '  outagemedic over               close it and look back',
+    '  wakeful look               the board',
+    '  wakeful do "kubectl get pods"    run a command (`wakeful do help` lists them)',
+    '  wakeful wait 30            let time pass',
+    '  wakeful call <where> <what> 75   write down what you think it is, and how sure you are',
+    '  wakeful over               close it and look back',
   );
 }
 
@@ -117,7 +115,7 @@ export function ask(o) {
 
 export function run(o) {
   const line = o._.slice(1).join(' ');
-  if (!line) throw new Error('Which command? For example: outagemedic do "kubectl get pods"');
+  if (!line) throw new Error('Which command? For example: wakeful do "kubectl get pods"');
   const { s, saved } = mine();
   const r = s.run(line);
   say(r.out);
@@ -128,7 +126,7 @@ export function run(o) {
 
 export function wait(o) {
   const n = Number(o._[1] ?? 30);
-  if (!(n > 0)) throw new Error('How many seconds? For example: outagemedic wait 30');
+  if (!(n > 0)) throw new Error('How many seconds? For example: wakeful wait 30');
   const { s, saved } = mine();
   s.wait(Math.min(600, Math.round(n)));
   keep(s, saved.file);
@@ -136,7 +134,7 @@ export function wait(o) {
 }
 
 const LISTS = () =>
-  `Where it starts:\n${PLACES.map(([k, n]) => `  ${k.padEnd(10)}${n}`).join('\n')}\n\nWhat it is:\n${CAUSES.map(([k, n]) => `  ${k.padEnd(10)}${n}`).join('\n')}\n\nFor example: outagemedic call db limit 75`;
+  `Where it starts:\n${PLACES.map(([k, n]) => `  ${k.padEnd(10)}${n}`).join('\n')}\n\nWhat it is:\n${CAUSES.map(([k, n]) => `  ${k.padEnd(10)}${n}`).join('\n')}\n\nFor example: wakeful call db limit 75`;
 function hypothesis(s, args) {
   const [a, b, c] = args;
   const conf = parseInt(c, 10);
@@ -160,7 +158,7 @@ export function note(o) {
 }
 export function hint() {
   const { s, saved } = mine();
-  say(words(s.hint() || 'There are no more hints. `outagemedic over --give-up` shows the answer.'));
+  say(words(s.hint() || 'There are no more hints. `wakeful over --give-up` shows the answer.'));
   keep(s, saved.file);
 }
 
@@ -169,7 +167,7 @@ export function over(o) {
   if (!s.over && saved.by === 'browser') throw new Error('Close it in the browser first. The look back is there too.');
   if (!s.over && s.healed === null && !o['give-up'])
     throw new Error(
-      `It is not over: ${Math.round((slice(s.w, 'good').at(-1) ?? 0) * 100)}% of requests are good, and visitors have to be fine for 45 seconds. To stop here and see the answer: outagemedic over --give-up`,
+      `It is not over: ${Math.round((slice(s.w, 'good').at(-1) ?? 0) * 100)}% of requests are good, and visitors have to be fine for 45 seconds. To stop here and see the answer: wakeful over --give-up`,
     );
   debrief(s, saved.file, o);
 }
@@ -274,7 +272,7 @@ function debrief(s, file, o = {}) {
     words(inc.lesson),
   );
   if (inc.next?.length)
-    say('', `The ideas behind it: ${inc.next.map((x) => `${byId(x)?.title || x} (outagemedic try ${x})`).join(', ')}`);
+    say('', `The ideas behind it: ${inc.next.map((x) => `${byId(x)?.title || x} (wakeful try ${x})`).join(', ')}`);
   say(
     '',
     `Your post-mortem has its timeline filled in: ${f}`,
@@ -390,7 +388,7 @@ function live(s, file) {
       clearInterval(timer);
       if (!s.over) {
         keep(s, file);
-        say('', 'Left as it is. `outagemedic resume` picks it up again.');
+        say('', 'Left as it is. `wakeful resume` picks it up again.');
       }
       done();
     });

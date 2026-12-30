@@ -573,7 +573,7 @@ export const STAGES = [
     real: [
       [
         'Four labs with real programs',
-        'They run on your computer and measure what you have learned here: `node bin/outagemedic.mjs lab`.',
+        'They run on your computer and measure what you have learned here: `node bin/wakeful.mjs lab`.',
       ],
       [
         'The shop, on a real cluster',

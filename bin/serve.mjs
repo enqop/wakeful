@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A small static server. It also keeps the logbook in .outagemedic/logbook.json, so
+// A small static server. It also keeps the logbook in .wakeful/logbook.json, so
 // that the command line and Claude Code can see what you have been working on.
 // It listens on this machine only.
 
@@ -104,6 +104,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   });
   server.listen(want, '127.0.0.1', () => {});
   server.on('listening', () =>
-    console.log(`OutageMedic is awake: http://127.0.0.1:${server.address().port}\nCtrl+C to stop.`),
+    console.log(`Wakeful is awake: http://127.0.0.1:${server.address().port}\nCtrl+C to stop.`),
   );
 }

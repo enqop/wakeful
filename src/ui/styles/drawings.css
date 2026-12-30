@@ -4,28 +4,28 @@
 @layer components {
   /* --- frame ---------------------------------------------------------------- */
 
-  .medic {
+  .bird {
     overflow: visible;
   }
-  .medic .lid {
+  .bird .lid {
     transform-box: fill-box;
     transform-origin: 50% 0;
     transition: transform 0.35s;
   }
-  .medic[data-mood='calm'] .lid {
+  .bird[data-mood='calm'] .lid {
     transform: scaleY(0.72);
   }
-  .medic[data-mood='watch'] .lid {
+  .bird[data-mood='watch'] .lid {
     transform: scaleY(0.34);
   }
-  .medic[data-mood='page'] .lid {
+  .bird[data-mood='page'] .lid {
     transform: scaleY(0);
   }
-  .medic .pupil,
-  .medic .iris {
+  .bird .pupil,
+  .bird .iris {
     transition: r 0.3s;
   }
-  .medic[data-mood='page'] .pupil {
+  .bird[data-mood='page'] .pupil {
     r: 3.4px;
   }
   /* --- buttons -------------------------------------------------------------- */
@@ -2212,14 +2212,14 @@
     stroke-width: 1.5;
     stroke-dasharray: 6 5;
   }
-  .medic .lamp {
+  .bird .lamp {
     fill: #5d6b64;
     transition: fill 0.3s;
   }
-  .medic[data-mood='watch'] .lamp {
+  .bird[data-mood='watch'] .lamp {
     fill: var(--signal);
   }
-  .medic[data-mood='page'] .lamp {
+  .bird[data-mood='page'] .lamp {
     fill: #ff5a3c;
   }
   .bar > div:not([role]) {

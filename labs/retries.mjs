@@ -81,6 +81,6 @@ Retries may add at most 10%
 
 ${verdict(mine, late(plain) < 0.5 ? 1 : 0, options)}After the cause was gone, ${Math.round(late(plain) * 100)}% of sales worked without a limit on retries, and ${Math.round(late(capped) * 100)}% with one.
 Nothing is broken in the first shop any more, except the loop: every refusal is retried, and every retry is refused.
-In OutageMedic this is the incident "The provider says it is fixed".`);
+In Wakeful this is the incident "The provider says it is fixed".`);
 if (process.argv.includes('--json')) console.log(JSON.stringify({ plain, capped }));
 process.exit(0);

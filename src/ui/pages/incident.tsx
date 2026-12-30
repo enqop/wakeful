@@ -29,7 +29,7 @@ import {
   Band,
   copy,
   Lead,
-  Medic,
+  Bird,
   type Mood,
   Mount,
   Out,
@@ -138,7 +138,7 @@ function Briefing({ inc, shift, take }: { inc: Incident; shift: Shift; take: () 
         </div>
       </div>
       <div className="grid gap-4">
-        <Medic size={116} mood={mood} />
+        <Bird size={116} mood={mood} />
         <h1 className="type-title">{inc.title}</h1>
         <Lead>{inc.brief}</Lead>
         <p className="text">
@@ -262,7 +262,7 @@ function Room({ inc, s, end }: { inc: Incident; s: Shift; end: (closed: boolean)
     <Words>
       <div className="room" data-mode="dark" data-pane={pane}>
         <div className="bar band">
-          <Medic size={40} mood={moodOf(f) as Mood} />
+          <Bird size={40} mood={moodOf(f) as Mood} />
           <div>
             <b className="clk">{clock(w.t)}</b>
             <span>{mmss(w.t - paged)} since the page</span>

@@ -76,8 +76,8 @@ Give it to somebody who has never met the tool and watch without helping. Where 
 Build it as JSON first, following [docs/scenarios.md](docs/scenarios.md), or with `/forge-incident` in Claude Code.
 
 ```sh
-node bin/outagemedic.mjs check my-incident.json     # fair?
-node bin/outagemedic.mjs page my-incident.json      # any good?
+node bin/wakeful.mjs check my-incident.json     # fair?
+node bin/wakeful.mjs page my-incident.json      # any good?
 ```
 
 Watch somebody play it who does not know the answer. That tells you more than anything else. Then move it to `src/content/incidents.js`, where the tests check it in the same way, and give it a stage in `src/content/path.js`.

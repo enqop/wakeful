@@ -1,5 +1,5 @@
 node_modules/
 dist/
-.outagemedic/
+.wakeful/
 .DS_Store
 *.log
