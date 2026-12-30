@@ -335,8 +335,8 @@ function Room({ inc, s, end }: { inc: Incident; s: Shift; end: (closed: boolean)
         <div className="panes">
           <Seg label="What to look at" options={PANES} value={pane} onPick={show} className="w-full justify-center" />
         </div>
-        {over && (
-          <div className="px-4 pt-4 sm:px-6" role="status">
+        <div role="status" className={over ? 'px-4 pt-4 sm:px-6' : undefined}>
+          {over && (
             <Alert
               tone="success"
               title={`${inc.over || 'Visitors have been fine for 45 seconds.'} Is it really over?`}
@@ -358,8 +358,8 @@ function Room({ inc, s, end }: { inc: Incident; s: Shift; end: (closed: boolean)
                 </Row>
               }
             />
-          </div>
-        )}
+          )}
+        </div>
         <div className="roomgrid">
           <Wall className="pane p-board">
             <Mount node={alarms.el} />

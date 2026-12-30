@@ -7,7 +7,7 @@ import { clock } from '../../shell/format.js';
 import { moodOf } from '../draw/frame.js';
 import { Terminal } from '../draw/terminal.js';
 import { Button } from '../kit/design';
-import { Band, type Mood, Mount, Seg, setMood, useThing } from '../kit/ui';
+import { Band, type Mood, Mount, Seg, setMood, useNarrow, useThing } from '../kit/ui';
 import { Words } from '../kit/words';
 import { newLive, PartCard, TRIPS, Trips, useAlarms, useBoard, useLive } from '../kit/world';
 import { newChart } from './experiment';
@@ -34,7 +34,7 @@ export function SandboxPage() {
   const { board, put } = useBoard({
     onpick: (k) => pick((was) => (was === k ? null : k)),
     reveal: true,
-    places: ['head'],
+    places: ['head', 'controls'],
   });
   const [term] = useState(
     () =>
@@ -66,6 +66,8 @@ export function SandboxPage() {
     }
   });
   useEffect(() => () => setMood('calm'), []);
+  const narrow = useNarrow(700);
+  const trips = <Trips of={Object.keys(TRIPS)} live={live} className="mt-5 lg:grid-cols-4" />;
   return (
     <Words>
       <Band tone="wall">
@@ -111,8 +113,9 @@ export function SandboxPage() {
             <p className="tellnow">{narrate(live.w, live.f) as string}</p>
           </>,
         )}
+        {put('controls', narrow && trips)}
         <PartCard part={part} close={() => pick(null)} run={(c) => term.run(c)} />
-        <Trips of={Object.keys(TRIPS)} live={live} className="mt-5 lg:grid-cols-4" />
+        {!narrow && trips}
       </Band>
       <Band tone="desk">
         <div className="sgrid">

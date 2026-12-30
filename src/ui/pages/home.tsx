@@ -4,8 +4,8 @@ import { narrate } from '../../content/narrate.js';
 import { moodOf } from '../draw/frame.js';
 import { EXPERIMENTS, INCIDENTS, type Incident, LESSONS, PARTS, STAGES } from '../kit/content';
 import { Button, ButtonLink, cn } from '../kit/design';
-import { Band, Lead, Bird, type Mood, Mount, Out, place, Row, setMood } from '../kit/ui';
 import { waiting } from '../kit/review';
+import { Band, Lead, Bird, type Mood, Mount, Out, place, Row, setMood, useNarrow } from '../kit/ui';
 import { rich, Say, Words } from '../kit/words';
 import { newLive, Trips, useAlarms, useBoard, useLive } from '../kit/world';
 import { begun, here } from './learn';
@@ -71,11 +71,21 @@ export function HomePage() {
   const some = begun();
   const [due] = useState(waiting);
   const next = place(here());
+  // On a phone the words belong next to the buttons, because the board is below the screen.
+  const narrow = useNarrow(700);
+  const telling = (
+    <div className="mt-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      <p className="tellnow m-0!">{now}</p>
+      <Button variant="outline" onClick={live.reset}>
+        Put everything right
+      </Button>
+    </div>
+  );
   return (
     <Words>
       <Band tone="wall">
-        <Mount node={alarms.el} />
-        <Mount node={board.root} />
+        {!narrow && <Mount node={alarms.el} />}
+        <Mount node={board.root} className="bigboard" />
         {put(
           'head',
           <div className="enter-list grid gap-4 pb-2">
@@ -108,7 +118,14 @@ export function HomePage() {
             )}
           </div>,
         )}
-        {put('controls', <Trips of={['node', 'pay', 'flush', 'surge']} live={live} className="grid-cols-2" />)}
+        {put(
+          'controls',
+          <>
+            {narrow && <Mount node={alarms.el} />}
+            <Trips of={['node', 'pay', 'flush', 'surge']} live={live} className="grid-cols-2" />
+            {narrow && telling}
+          </>,
+        )}
         {put('bird', <Bird size={150} mood={moodOf(live.f) as Mood} />)}
         <div ref={what} role="status">
           {part && (
@@ -123,12 +140,7 @@ export function HomePage() {
             </div>
           )}
         </div>
-        <div className="mt-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-          <p className="tellnow m-0!">{now}</p>
-          <Button variant="outline" onClick={live.reset}>
-            Put everything right
-          </Button>
-        </div>
+        {!narrow && telling}
       </Band>
 
       <Band>

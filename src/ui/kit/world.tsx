@@ -168,16 +168,35 @@ export function Trips({ of, live, className }: { of: string[]; live: Running; cl
 /** The card behind a part of the board. */
 export function PartCard({ part, close, run }: { part: string | null; close: () => void; run: (cmd: string) => void }) {
   const box = useRef<HTMLElement>(null);
+  const from = useRef<HTMLElement | null>(null);
   const p = part ? PARTS[part] : null;
+  // Focus goes into the card, and back to the part it came from.
   useEffect(() => {
-    if (part) box.current?.scrollIntoView({ block: 'nearest' });
+    if (!part) return;
+    from.current = document.activeElement as HTMLElement | null;
+    box.current?.querySelector('h3')?.focus({ preventScroll: true });
+    box.current?.scrollIntoView({ block: 'nearest' });
   }, [part]);
+  const leave = () => {
+    close();
+    from.current?.focus();
+  };
   if (!p) return null;
   return (
-    <aside ref={box} aria-live="polite" className="partcard surface enter mt-4 grid gap-3 px-5 py-4" key={part}>
+    <aside
+      ref={box}
+      aria-label={p.name}
+      className="partcard surface enter mt-4 grid gap-3 px-5 py-4"
+      key={part}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') leave();
+      }}
+    >
       <div className="flex items-center justify-between gap-3">
-        <h3 className="type-heading">{p.name}</h3>
-        <IconButton label="Close" icon={<X />} onClick={close} tooltip={false} />
+        <h3 className="type-heading outline-none" tabIndex={-1}>
+          {p.name}
+        </h3>
+        <IconButton label="Close" icon={<X />} onClick={leave} tooltip={false} />
       </div>
       <p className="text">
         <Say>{p.is}</Say>

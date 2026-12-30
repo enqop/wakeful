@@ -6,6 +6,7 @@ import { ColorModeButton, SiteHeader, Toaster, toast } from './kit/design';
 import { Band, Bird } from './kit/ui';
 import { HomePage } from './pages/home';
 import { CheckPage, LearnPage } from './pages/learn';
+import { ExperimentsPage, IncidentsPage } from './pages/lists';
 import { ontrouble } from './store.js';
 
 // The first page and the path come at once. The others load when they are opened.
@@ -13,8 +14,6 @@ const DoorPage = lazy(() => import('./pages/door').then((m) => ({ default: m.Doo
 const ExperimentPage = lazy(() => import('./pages/experiment').then((m) => ({ default: m.ExperimentPage })));
 const IncidentPage = lazy(() => import('./pages/incident').then((m) => ({ default: m.IncidentPage })));
 const LessonPage = lazy(() => import('./pages/lesson').then((m) => ({ default: m.LessonPage })));
-const ExperimentsPage = lazy(() => import('./pages/lists').then((m) => ({ default: m.ExperimentsPage })));
-const IncidentsPage = lazy(() => import('./pages/lists').then((m) => ({ default: m.IncidentsPage })));
 const LogbookPage = lazy(() => import('./pages/logbook').then((m) => ({ default: m.LogbookPage })));
 const MapPage = lazy(() => import('./pages/map').then((m) => ({ default: m.MapPage })));
 const RequestPage = lazy(() => import('./pages/request').then((m) => ({ default: m.RequestPage })));
@@ -28,6 +27,12 @@ const NAV = [
   { href: '#incidents', label: 'Incidents' },
   { href: '#sandbox', label: 'Sandbox' },
   { href: '#logbook', label: 'Logbook' },
+];
+
+const MORE = [
+  ['#words', 'Every word, explained'],
+  ['#request', 'Follow a request'],
+  ['#front-door', 'The front door'],
 ];
 
 type Route = { title?: string; nav: string; page: ReactNode };
@@ -154,6 +159,13 @@ export function App() {
       </main>
       <footer data-tone="desk" className="band type-small flex flex-wrap justify-between gap-x-7 gap-y-1 py-6">
         <span>Wakeful. Nightjar and everyone who works there are made up.</span>
+        <nav aria-label="More pages" className="flex flex-wrap gap-x-5 gap-y-1">
+          {MORE.map(([href, label]) => (
+            <a key={href} className="link inline-flex items-center" href={href}>
+              {label}
+            </a>
+          ))}
+        </nav>
         <span>Open source, MIT.</span>
       </footer>
       <Toaster />

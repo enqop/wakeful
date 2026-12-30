@@ -2,8 +2,9 @@
 
 import { Check, Gauge, ListChecks, RotateCcw, Spline } from 'lucide-react';
 import { experiment, INCIDENTS, type Incident, needs, STAGES } from '../kit/content';
-import { Badge } from '../kit/design';
+import { Badge, cn } from '../kit/design';
 import { Band, Lead, Opening } from '../kit/ui';
+import { here } from './learn';
 import * as store from '../store.js';
 
 const KIND = { draw: 'Draw a curve', choice: 'Pick an answer', number: 'Estimate a number' };
@@ -89,18 +90,20 @@ export function ExperimentsPage() {
 }
 
 /** Incidents, each on the little screen it will arrive on. */
-export function Pagers({ list = INCIDENTS }: { list?: Incident[] }) {
+export function Pagers({ list = INCIDENTS, next }: { list?: Incident[]; next?: string }) {
   return (
     <div className="pagers grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {list.map((i) => {
+        const now = i.id === next;
         const won = store.beaten(i.id) as { secs: number } | undefined;
         return (
-          <a key={i.id} className="pg" href={`#incident-${i.id}`}>
-            <span className="lv" role="img" aria-label={`Level ${i.level} of 3`}>
-              {[1, 2, 3].map((n) => (
-                <i key={n} data-on={n <= i.level || undefined} />
-              ))}
-            </span>
+          <a
+            key={i.id}
+            className={cn('pg', now && 'sm:col-span-full')}
+            data-next={now || undefined}
+            href={`#incident-${i.id}`}
+          >
+            {now && <span className="type-label">Your next one</span>}
             <b>{i.title}</b>
             <p>{i.brief}</p>
             <span className="pgf">
@@ -119,7 +122,15 @@ export function Pagers({ list = INCIDENTS }: { list?: Incident[] }) {
   );
 }
 
+const LEVELS = [
+  ['First shifts', 'One thing broke, and the board shows where it hurts.'],
+  ['Harder', 'Where it hurts is not where it starts.'],
+  ['Hard', 'More than one thing looks guilty, and the obvious repair can make it worse.'],
+];
+
 export function IncidentsPage() {
+  const at = here();
+  const next = at.kind === 'call' && !store.beaten(at.id) ? at.id : INCIDENTS.find((i) => !store.beaten(i.id))?.id;
   return (
     <Band tone="desk" className="py-14">
       <div className="mb-9 grid gap-4">
@@ -129,7 +140,20 @@ export function IncidentsPage() {
           wrong, and it reacts to whatever you do.
         </Lead>
       </div>
-      <Pagers />
+      <div className="grid gap-9">
+        {LEVELS.map(([title, line], n) => {
+          const list = INCIDENTS.filter((i) => i.level === n + 1);
+          return (
+            <section key={title} className="grid gap-4">
+              <div>
+                <h2 className="type-title">{title}</h2>
+                <p className="text-muted-foreground">{line}</p>
+              </div>
+              <Pagers list={list} next={next} />
+            </section>
+          );
+        })}
+      </div>
     </Band>
   );
 }

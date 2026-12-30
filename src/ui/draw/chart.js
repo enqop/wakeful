@@ -117,6 +117,20 @@ export class Chart {
     if (o.draw?.max && this.y1 < o.draw.max) this.y1 = o.draw.max;
   }
 
+  /** What the paper shows, in one sentence, for those who cannot see it. */
+  name(fmt) {
+    const label = this.o.label || 'Chart';
+    const parts = this.series.map((s) => {
+      const v = s.data.slice(0, Math.max(1, Math.round(this.until ?? s.data.length))).filter(Number.isFinite);
+      if (!v.length) return '';
+      const lo = v.reduce((a, b) => Math.min(a, b));
+      const hi = v.reduce((a, b) => Math.max(a, b));
+      const who = this.series.length > 1 && s.name ? `${s.name}: ` : '';
+      return `${who}${fmt(v.at(-1))} at the end, between ${fmt(lo)} and ${fmt(hi)}.`;
+    });
+    attr(this.svg, 'aria-label', [`${label}.`, ...parts].join(' ').trim());
+  }
+
   render() {
     const W = this.svg.clientWidth;
     if (!W) return;
@@ -124,6 +138,7 @@ export class Chart {
     const H = this.svg.clientHeight || 260;
     this.scale();
     const fmt = say[o.unit] || say[''];
+    this.name(fmt);
     const L = o.small ? 54 : 58;
     const R = 12;
     const T = 10;

@@ -111,11 +111,15 @@
     padding-block: 18px 30px;
   }
   .alarms {
+    margin-bottom: 22px;
+  }
+  .wins {
     display: grid;
     grid-template-columns: repeat(11, minmax(0, 1fr));
-    margin-bottom: 22px;
-    padding: 0;
     gap: 4px;
+  }
+  .wins em {
+    display: none;
   }
   .alarms span {
     display: grid;
@@ -328,11 +332,19 @@
     color: var(--destructive-text);
     font-weight: 600;
   }
-  .st.away {
-    opacity: 0.5;
-  }
-  .st.away[data-bad] {
-    opacity: 1;
+  /* Not what this is about. The box steps back, and its words stay readable. */
+  .st.away:not([data-bad]) {
+    background: transparent;
+    border-color: color-mix(in oklab, var(--border) 55%, transparent);
+    box-shadow: none;
+    & > .np,
+    & > .in {
+      color: var(--muted-foreground);
+    }
+    & .lamps,
+    & .meter {
+      opacity: 0.5;
+    }
   }
   .lamps {
     display: flex;
@@ -669,7 +681,7 @@
     flex: 1.9;
   }
   @media (max-width: 1100px) {
-    .alarms {
+    .wins {
       grid-template-columns: repeat(6, minmax(0, 1fr));
     }
   }
@@ -677,13 +689,37 @@
     .dialface {
       width: 168px;
     }
+    /* On a phone only the alarms that are on, in one row that keeps its height. */
     .alarms {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      margin-bottom: 18px;
+      margin-bottom: 14px;
     }
-    .alarms span {
+    .wins {
+      display: flex;
+      align-items: center;
+      overflow-x: auto;
       min-height: 34px;
-      font-size: 13px;
+    }
+    .wins span {
+      flex: none;
+      min-height: 34px;
+      padding-inline: 10px;
+    }
+    .wins span:not([data-on]) {
+      display: none;
+    }
+    .wins[data-n='0'] em {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font: 500 14px/1 var(--font-display);
+      color: var(--muted-foreground);
+      &::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--success);
+      }
     }
     .tall .plant,
     .tall.has-gw .plant {
@@ -1076,6 +1112,23 @@
     flex: 1;
     color: var(--muted-foreground);
   }
+  /* The one to take next is the pager itself: the yellow one. */
+  .pg[data-next] {
+    background: var(--signal);
+    border-color: var(--signal);
+    color: var(--signal-foreground);
+    & p,
+    & .pgf,
+    & .pgf em {
+      color: inherit;
+    }
+    & .lv i {
+      background: color-mix(in oklab, var(--signal-foreground) 25%, transparent);
+    }
+    & .lv [data-on] {
+      background: var(--signal-foreground);
+    }
+  }
   .pgf {
     display: flex;
     justify-content: space-between;
@@ -1243,8 +1296,10 @@
     color: var(--foreground);
   }
   .roomgrid .alarms {
-    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
     margin-bottom: 14px;
+  }
+  .roomgrid .wins {
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   }
   .roomgrid .bay {
     flex-basis: 30%;
@@ -1552,7 +1607,8 @@
       min-height: 0;
     }
     .tellnow {
-      min-height: 5.8em;
+      min-height: 4.4em;
+      margin-top: 8px;
     }
     .trips {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1576,6 +1632,9 @@
     }
     .wall > .trips {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sgrid .term {
+      height: 400px;
     }
     .paper {
       padding-inline: 8px;
@@ -1918,7 +1977,13 @@
     box-shadow: 0 0 0 4px var(--signal);
   }
   .pic .st.dim {
-    opacity: 0.42;
+    background: transparent;
+    border-color: color-mix(in oklab, var(--border) 55%, transparent);
+    box-shadow: none;
+    & > .np,
+    & > .in {
+      color: var(--muted-foreground);
+    }
   }
   .pic .in:empty {
     display: none;
@@ -2222,6 +2287,17 @@
   .mapg {
     display: grid;
     gap: 26px;
+  }
+  /* On a phone the words stay at the bottom while the map moves behind them. */
+  @media (max-width: 800px) {
+    .mapcard {
+      position: sticky;
+      bottom: 0.5rem;
+      z-index: 3;
+      order: 1;
+      max-height: 46dvh;
+      overflow-y: auto;
+    }
   }
   .bigmap .pgrid {
     gap: 34px clamp(30px, 4vw, 62px);

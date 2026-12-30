@@ -70,13 +70,26 @@ export function Say({ children: text }: { children: string }) {
       // An abbreviation in small letters is an ordinary word.
       if (/^[A-Z]{2,}$/.test(WORDS[key][0]) && m[0] !== m[0].toUpperCase()) continue;
       taken.set(key, spot);
-      out.push(
-        s.slice(i, m.index),
+      const end = m.index + m[0].length;
+      // A comma or a full stop stays on the line of its word.
+      const stop = s.slice(end).match(/^[.,:;!?)’]+/)?.[0] ?? '';
+      const word = (
         <Word key={m.index} id={key}>
           {m[0]}
-        </Word>,
+        </Word>
       );
-      i = m.index + m[0].length;
+      out.push(
+        s.slice(i, m.index),
+        stop ? (
+          <span key={m.index} className="whitespace-nowrap">
+            {word}
+            {stop}
+          </span>
+        ) : (
+          word
+        ),
+      );
+      i = end + stop.length;
     }
     return out.length ? [...out, s.slice(i)] : s;
   };

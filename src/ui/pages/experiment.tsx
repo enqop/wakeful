@@ -144,7 +144,12 @@ function Points({ e, start, bend }: { e: Experiment; start: number; bend: (v: nu
       {vals.map((v, i) => (
         <Slider
           key={i}
-          label={mmss(p.known + ((e.secs - p.known) * (i + 1)) / n)}
+          label={
+            <>
+              <span className="sr-only">{p.label} at </span>
+              {mmss(p.known + ((e.secs - p.known) * (i + 1)) / n)}
+            </>
+          }
           min={0}
           max={p.max}
           step={p.max / 200}
@@ -173,17 +178,25 @@ export function ExperimentPage({ id }: { id: string }) {
   const [sec, setSec] = useState(0);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [res, setRes] = useState<Run>(null);
+  const [turned, setTurned] = useState('');
   const lab = useLab(e, setSec, () => setV(1));
   const base = useRef<Run>(null);
   const raf = useRef(0);
   const verdictBox = useRef<HTMLDivElement>(null);
   const papers = useRef<HTMLDivElement>(null);
+  // On a small screen the chart goes to the top, so that what follows is right below it.
+  const showChart = () => {
+    if (innerWidth < 976)
+      papers.current?.firstElementChild?.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' });
+  };
   useEffect(() => {
     store.visit(id);
     return () => cancelAnimationFrame(raf.current);
   }, [id]);
   useEffect(() => {
-    if (verdict) verdictBox.current?.focus({ preventScroll: true });
+    if (!verdict) return;
+    verdictBox.current?.focus({ preventScroll: true });
+    showChart();
   }, [verdict]);
 
   const { chart, under } = lab;
@@ -232,7 +245,8 @@ export function ExperimentPage({ id }: { id: string }) {
     chart.series = lab.lines(r);
     lab.lower(r);
     play();
-    if (innerWidth < 900) papers.current?.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' });
+    if (innerWidth < 976)
+      papers.current?.firstElementChild?.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' });
   }
   function tell() {
     const r = base.current;
@@ -300,6 +314,7 @@ export function ExperimentPage({ id }: { id: string }) {
           : []),
       ]);
     }
+    setTurned(same ? 'Back to how it was.' : compare(e, r, base.current));
     setRes(r);
     lab.lower(r);
     chart.show(e.secs);
@@ -318,7 +333,7 @@ export function ExperimentPage({ id }: { id: string }) {
   const missing =
     v === null
       ? {
-          draw: 'Draw your curve on the chart first.',
+          draw: 'Draw your curve or set the sliders first.',
           number: 'Move the slider to your estimate.',
           choice: 'Pick an answer first.',
         }[p.type]
@@ -328,8 +343,8 @@ export function ExperimentPage({ id }: { id: string }) {
   return (
     <Words>
       <Band tone="wall" className="lab" data-phase={phase}>
-        <div className="two pt-2 pb-8 [--left:5fr] [--right:7fr]">
-          <div className="grid gap-4">
+        <div className="labg pt-2 pb-8" data-first={phase === 'ask' && p.type !== 'draw' ? 'pick' : undefined}>
+          <div className="ask grid gap-4">
             <p>
               <a className="link" href="#learn">
                 Stage {S.n}: {S.name}
@@ -357,6 +372,19 @@ export function ExperimentPage({ id }: { id: string }) {
                 .
               </p>
             )}
+          </div>
+          <div className="pick grid gap-4">
+            {verdict && (
+              <div ref={verdictBox} tabIndex={-1} className="verdict enter grid gap-3">
+                {turned && <p className="type-label text-muted-foreground">Your first run</p>}
+                <h2 className="type-title">{verdict.head}</h2>
+                {verdict.sub && <p className="text">{verdict.sub}</p>}
+                <p className="text">
+                  <Say>{verdict.text}</Say>
+                </p>
+                {verdict.lucky && <p className="text text-muted-foreground">{verdict.lucky}</p>}
+              </div>
+            )}
             {(phase !== 'told' || p.type === 'choice') && (
               <div
                 className={cn('predict grid gap-4', phase === 'run' && 'pointer-events-none opacity-60')}
@@ -374,11 +402,12 @@ export function ExperimentPage({ id }: { id: string }) {
                 )}
                 {p.type === 'number' && (
                   <div className="surface px-5 pt-4 pb-5">
-                    <p className="mb-3">
+                    <p className="mb-3" aria-hidden>
                       <span className="type-figure">{v === null ? '?' : v.toLocaleString('en')}</span>
                       {isPct(p.unit)}
                     </p>
                     <Slider
+                      className="[&_output]:hidden"
                       label="Your estimate"
                       min={0}
                       max={1000}
@@ -399,7 +428,7 @@ export function ExperimentPage({ id }: { id: string }) {
                   <>
                     <p className="type-label flex items-center gap-2.5">
                       <Spline className="size-6 shrink-0" />
-                      Draw on the chart, from the line to the right edge.
+                      Draw on the chart, from the line to the right edge, or open the sliders.
                     </p>
                     <Accordion
                       className="keys"
@@ -429,19 +458,9 @@ export function ExperimentPage({ id }: { id: string }) {
                 )}
               </div>
             )}
-            {verdict && (
-              <div ref={verdictBox} tabIndex={-1} className="verdict enter grid gap-3">
-                <h2 className="type-title">{verdict.head}</h2>
-                {verdict.sub && <p className="text">{verdict.sub}</p>}
-                <p className="text">
-                  <Say>{verdict.text}</Say>
-                </p>
-                {verdict.lucky && <p className="text text-muted-foreground">{verdict.lucky}</p>}
-              </div>
-            )}
           </div>
-          <div ref={papers} className="papers grid gap-4">
-            <Mount node={chart.root} />
+          <div ref={papers} className="papers">
+            <Mount node={chart.root} className="paper1" />
             {under && <Mount node={under.root} />}
             {phase !== 'ask' && (
               <div className="deck flex flex-wrap items-end gap-x-5 gap-y-3">
@@ -467,7 +486,7 @@ export function ExperimentPage({ id }: { id: string }) {
                 )}
               </div>
             )}
-            {phase === 'told' && e.knobs && <Knobs e={e} twist={twist} />}
+            {phase === 'told' && e.knobs && <Knobs e={e} twist={twist} said={turned} />}
           </div>
         </div>
         <Mount node={lab.board.root} />
@@ -477,7 +496,22 @@ export function ExperimentPage({ id }: { id: string }) {
   );
 }
 
-function Knobs({ e, twist }: { e: Experiment; twist: (k: Record<string, unknown>) => void }) {
+/** The numbers of a changed run next to those of the first one. */
+function compare(e: Experiment, now: Run, was: Run) {
+  const show = (units as unknown as Record<string, (v: number) => string>)[e.chart.unit] ?? String;
+  const [key, name] = e.chart.keys[0];
+  const of = (r: Run) => {
+    const v: number[] = r.span(key, 0, e.secs);
+    return `between ${show(Math.min(...v))} and ${show(Math.max(...v))}, ${show(v[v.length - 1])} at the end`;
+  };
+  const [a, b] = [of(now), of(was)];
+  const what = name ? `${name[0].toUpperCase()}${name.slice(1)}` : 'The line';
+  return a === b
+    ? `${what}: ${a}. The change made no difference to this line.`
+    : `${what} with your change: ${a}. In the first run: ${b}.`;
+}
+
+function Knobs({ e, twist, said }: { e: Experiment; twist: (k: Record<string, unknown>) => void; said: string }) {
   const [cur, set] = useState(() => ({ ...knobsOf(e) }));
   return (
     <div className="knobs surface grid gap-4 px-5 py-4">
@@ -499,6 +533,9 @@ function Knobs({ e, twist }: { e: Experiment; twist: (k: Record<string, unknown>
           </div>
         ))}
       </div>
+      <p className="text min-h-[1.5em]" role="status">
+        {said}
+      </p>
     </div>
   );
 }

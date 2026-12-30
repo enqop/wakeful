@@ -131,7 +131,14 @@ export function Seg<T>({
   return (
     <ToggleGroup
       {...props}
-      className={cn('flex-wrap', props.className)}
+      className={cn(
+        'flex-wrap',
+        // Four long answers make two rows of two on a phone, not three and one.
+        options.length === 4 &&
+          options.reduce((n, [, label]) => n + label.length, 0) > 26 &&
+          'max-sm:grid max-sm:w-full max-sm:grid-cols-2',
+        props.className,
+      )}
       items={options.map(([, label], k) => ({ value: String(k), label }))}
       value={i < 0 ? '' : String(i)}
       onValueChange={(k) => onPick(options[+k][0])}
@@ -213,6 +220,18 @@ export function Onward({ from }: { from: string }) {
   );
 }
 export const Out = (props: ComponentProps<'a'>) => <a className="link" target="_blank" rel="noopener" {...props} />;
+
+/** Whether the page is narrower than this. */
+export function useNarrow(px: number) {
+  const [mq] = useState(() => matchMedia(`(max-width: ${px}px)`));
+  const [yes, set] = useState(mq.matches);
+  useEffect(() => {
+    const on = () => set(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [mq]);
+  return yes;
+}
 
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const copy = (text: string) => navigator.clipboard.writeText(text);

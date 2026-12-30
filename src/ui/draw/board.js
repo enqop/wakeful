@@ -2,7 +2,7 @@
 // ordinary buttons in a grid; the pipes between them are drawn on a canvas
 // that follows wherever the grid puts things.
 
-import { h, add, put, attr, calm, css } from './dom.js';
+import { h, put, attr, calm, css } from './dom.js';
 import { ms, age } from '../../shell/format.js';
 
 const pc = (x) => `${Math.round(x * 100)}%`;
@@ -495,6 +495,7 @@ export class Board {
       B.append(
         h(
           'div.bay',
+          { role: 'group' },
           h('div.bh', h('b'), h('span')),
           h('div.pods'),
           h('div.bm', h('span', 'CPU'), meter('.s'), h('span', 'disk'), meter('.s')),
@@ -522,6 +523,11 @@ export class Board {
       pods(el.children[1], x.pods, this.o.reveal);
       setMeter(el.lastChild.children[1], x.dead ? 0 : x.cpu);
       setMeter(el.lastChild.children[3], x.disk / 100);
+      attr(
+        el,
+        'aria-label',
+        `Zone ${x.az}, ${b.textContent}: ${x.pods.length} pods, CPU ${pc(x.dead ? 0 : x.cpu)}, disk ${Math.round(x.disk)}%`,
+      );
     });
     if (pend.length) {
       const el = B.lastChild;
@@ -621,13 +627,23 @@ export const WINDOWS = [
 ];
 export function annunciator() {
   const w = Object.fromEntries(WINDOWS.map(([k, t]) => [k, h('span', { 'data-w': k }, t)]));
-  const el = h('div.alarms', { role: 'status', 'aria-label': 'Alarms' });
-  add(el, Object.values(w));
+  // The windows are for the eyes. A screen reader hears one sentence, and only when it changes.
+  const said = h('p.sr-only', { role: 'status' });
+  const wins = h('div.wins', { 'aria-hidden': 'true' }, Object.values(w), h('em', 'No alarms'));
+  const el = h('div.alarms', said, wins);
   return {
     el,
     update(f) {
+      const on = WINDOWS.filter(([k]) => f.alerts.includes(k));
       for (const [k] of WINDOWS)
         attr(w[k], 'data-on', f.alerts.includes(k) ? (k === 'ErrorBudgetBurn' ? 'page' : 'ticket') : null);
+      attr(wins, 'data-n', on.length);
+      put(
+        said,
+        on.length
+          ? `Alarms on: ${on.map(([k, t]) => `${t}${k === 'ErrorBudgetBurn' ? ', which pages you' : ''}`).join('; ')}.`
+          : 'No alarms.',
+      );
     },
   };
 }

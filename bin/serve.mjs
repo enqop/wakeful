@@ -30,7 +30,13 @@ const TYPES = {
 const reply =
   (req, res) =>
   (code, body, type = 'text/plain; charset=utf-8') => {
-    res.writeHead(code, { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+    // The names of built files change with their contents, so a browser may keep them.
+    const keep = code === 200 && /^\/assets\//.test(req.url ?? '');
+    res.writeHead(code, {
+      'content-type': type,
+      'cache-control': keep ? 'max-age=31536000, immutable' : 'no-cache',
+      'x-content-type-options': 'nosniff',
+    });
     res.end(req.method === 'HEAD' ? undefined : body);
     return true;
   };

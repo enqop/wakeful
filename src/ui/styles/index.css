@@ -88,6 +88,53 @@
     overflow-wrap: anywhere;
   }
 
+  /* An experiment: the question and the answers on the left, the paper on the right. On a small
+     screen it is one column: question, paper, answers, and later the verdict right below the
+     paper it is about. */
+  .labg {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+    & > .papers {
+      display: contents;
+    }
+    & > .papers > .paper1 {
+      order: 1;
+    }
+    & > .pick {
+      order: 2;
+    }
+    & > .papers > :not(.paper1) {
+      order: 3;
+    }
+    &[data-first='pick'] > .pick {
+      order: 0;
+    }
+    [data-phase='run'] > & > .papers > .deck {
+      order: 1;
+    }
+  }
+  @media (min-width: 61rem) {
+    .labg {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      grid-template-rows: auto 1fr;
+      grid-template-areas: 'ask papers' 'pick papers';
+      column-gap: clamp(1.75rem, 4vw, 4rem);
+      & > .ask {
+        grid-area: ask;
+      }
+      & > .pick {
+        grid-area: pick;
+      }
+      & > .papers {
+        display: grid;
+        gap: 1rem;
+        grid-area: papers;
+      }
+    }
+  }
+
   /* Two columns that become one on a small screen. */
   .two {
     display: grid;
@@ -99,5 +146,31 @@
     .two {
       grid-template-columns: minmax(0, var(--left, 1fr)) minmax(0, var(--right, 1fr));
     }
+  }
+}
+
+/* Fingers need more room than a pointer does. */
+@media (pointer: coarse) {
+  :root[data-theme] {
+    --control-height: 2.75rem;
+  }
+  button.inline-flex:not([role]),
+  a.inline-flex,
+  .chips button {
+    min-height: 2.75rem;
+  }
+  .hold-list > button.inline-flex {
+    min-height: 2.5rem;
+  }
+  header button.inline-flex {
+    min-width: 2.75rem;
+  }
+  .grip::after {
+    content: '';
+    position: absolute;
+    inset: -0.8rem;
+  }
+  .touch-none.h-7 {
+    height: 2.75rem;
   }
 }
