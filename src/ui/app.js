@@ -3,6 +3,7 @@
 import { h, fill, attr } from './dom.js';
 import { potoo } from './potoo.js';
 import { homePage } from './home.js';
+import { startPage } from './start.js';
 import { experimentPage } from './experiment.js';
 import { incidentPage } from './incident.js';
 import { requestPage } from './request.js';
@@ -14,6 +15,7 @@ import { byId } from '../content/experiments.js';
 import { incident } from '../content/incidents.js';
 
 const NAV = [
+  ['start', 'Start here'],
   ['experiments', 'Experiments'],
   ['incidents', 'Incidents'],
   ['request', 'Follow a request'],
@@ -34,23 +36,26 @@ function show(first) {
   page?.destroy?.();
   const inc = id.startsWith('incident-') && incident(id.slice(9));
   const exp = byId(id);
-  page = inc
-    ? incidentPage(inc.id)
-    : exp
-      ? experimentPage(id, go)
-      : (
-          {
-            experiments: experimentsPage,
-            incidents: incidentsPage,
-            request: requestPage,
-            'front-door': doorPage,
-            sandbox: sandboxPage,
-            logbook: logbookPage,
-          }[id] || homePage
-        )(go);
+  const step = id === 'start' || id.startsWith('start-');
+  page = step
+    ? startPage(id.slice(6))
+    : inc
+      ? incidentPage(inc.id)
+      : exp
+        ? experimentPage(id, go)
+        : (
+            {
+              experiments: experimentsPage,
+              incidents: incidentsPage,
+              request: requestPage,
+              'front-door': doorPage,
+              sandbox: sandboxPage,
+              logbook: logbookPage,
+            }[id] || homePage
+          )(go);
   fill(main, page.el);
   document.title = page.title ? `${page.title} · Potoo` : 'Potoo';
-  const on = inc ? 'incidents' : exp ? 'experiments' : id;
+  const on = step ? 'start' : inc ? 'incidents' : exp ? 'experiments' : id;
   for (const a of nav.children) attr(a, 'aria-current', a.dataset.p === on ? 'page' : null);
   const here = nav.querySelector('[aria-current]');
   nav.scrollLeft = here ? here.offsetLeft - nav.offsetLeft - 40 : 0; // on a phone the row is wider than the screen

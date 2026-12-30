@@ -35,6 +35,8 @@ Every one of the 35 experiments asks you to commit first: draw the curve, pick a
 
 They are not nine subjects. It is one system, and you meet it from nine sides. The logbook remembers what you predicted and how sure you were, shows you whether you know what you know, and brings questions back just as they start to fade.
 
+New to Docker, Kubernetes or AWS? **Start here** in the menu explains each tool in plain words, in ten short steps with something to press.
+
 ## Then your phone goes off
 
 ![An incident: alarms, the live board with checkout in red, a terminal with kubectl and git output, and charts](docs/img/incident.png)

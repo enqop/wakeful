@@ -92,6 +92,7 @@ export const experimentsPage = () => ({
         'p.ask',
         'Each one asks what you think will happen, then runs it. Commit first, even when you are guessing. Being wrong here is cheap, and it is the part you will remember.',
       ),
+      h('p', 'Never used Docker, Kubernetes or AWS? ', h('a', { href: '#start' }, 'Start here'), ' first.'),
     ),
     h('section.wrap.band', chapters()),
   ),

@@ -35,7 +35,14 @@ export function homePage(go) {
       'div',
       h('h1', 'A production system you are allowed to break'),
       now,
-      h('div.row', h('a.btn', { href: `#${next.id}` }, some ? 'Carry on' : 'Start with one question'), reset),
+      h(
+        'div.row',
+        some
+          ? h('a.btn', { href: `#${next.id}` }, 'Carry on')
+          : h('a.btn', { href: '#start' }, 'New to this? Start here'),
+        some ? null : h('a.btn.line', { href: `#${next.id}` }, 'Go to the experiments'),
+        reset,
+      ),
     ),
   });
   const three = ['nobody-can-buy', 'provider-says-fixed', 'very-quiet'].map((id) => INCIDENTS.find((i) => i.id === id));
