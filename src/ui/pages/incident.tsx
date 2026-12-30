@@ -260,7 +260,7 @@ function Room({ inc, s, end }: { inc: Incident; s: Shift; end: (closed: boolean)
   const bad = inc.metric ? f.queue.age > 60 : f.good < 0.99;
   return (
     <Words>
-      <div className="room" data-mode="dark" data-pane={pane}>
+      <div className="room" data-pane={pane}>
         <div className="bar band">
           <Bird size={40} mood={moodOf(f) as Mood} />
           <div>

@@ -17,7 +17,7 @@ import {
   type View,
   type World,
 } from './content';
-import { Badge, ButtonLink, cn, RadioGroup, ToggleGroup, useColorMode } from './design';
+import { Badge, ButtonLink, cn, RadioGroup, ToggleGroup } from './design';
 import { bare } from './words';
 
 /** Puts a drawing, which is a plain DOM node, on the page. */
@@ -69,27 +69,19 @@ export function Picture({ spec, view, className }: { spec: State; view: View; cl
   return <Mount node={pic.el} className={className} />;
 }
 
-/** A band of the page: enamel wall, paper to read on, or the dark desk. */
+/** A band of the page: the wall with the board, something to read, or a desk to work at. */
 export function Band({
   tone = 'paper',
   className,
   ...props
 }: ComponentProps<'section'> & { tone?: 'wall' | 'paper' | 'desk' }) {
-  return (
-    <section
-      data-tone={tone}
-      data-mode={tone === 'desk' ? 'dark' : undefined}
-      className={cn('band', className)}
-      {...props}
-    />
-  );
+  return <section data-tone={tone} className={cn('band', className)} {...props} />;
 }
 
-/** A piece of wall inside something dark keeps the light of the page. */
-export function Wall({ className, ...props }: ComponentProps<'div'>) {
-  const [mode] = useColorMode();
-  return <div data-mode={mode} className={cn('wall', className)} {...props} />;
-}
+/** A piece of wall inside something else. */
+export const Wall = ({ className, ...props }: ComponentProps<'div'>) => (
+  <div className={cn('wall', className)} {...props} />
+);
 
 /** The first lines of a page of text. */
 export function Opening({ title, crumb, children }: { title: ReactNode; crumb?: ReactNode; children: ReactNode }) {

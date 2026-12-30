@@ -40,9 +40,9 @@ export function ExperimentsPage() {
         </p>
       </Opening>
       <Band>
-        <div className="chapters grid grid-cols-1 gap-x-14 gap-y-12 lg:grid-cols-2">
+        <div className="chapters grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           {STAGES.filter((s) => Object.keys(s.tries).length).map((s) => (
-            <section key={s.id}>
+            <section key={s.id} className="surface p-5 sm:p-6">
               <h2 className="type-heading">{s.name}</h2>
               <p>{s.line}</p>
               <p className="type-small text-muted-foreground">{s.tools}</p>
@@ -53,12 +53,12 @@ export function ExperimentsPage() {
                   </a>
                 </p>
               )}
-              <ul className="mt-3 border-border border-t">
+              <ul className="mt-3 border-separator border-t">
                 {Object.keys(s.tries).map((id) => {
                   const e = experiment(id);
                   if (!e) return null;
                   return (
-                    <li key={id} className="border-separator border-b">
+                    <li key={id} className="not-last:border-separator not-last:border-b">
                       <a
                         href={`#${id}`}
                         className="flex min-h-12 items-center gap-3 px-1.5 py-3 text-foreground no-underline hover:bg-accent"

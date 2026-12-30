@@ -133,8 +133,10 @@ export class Board {
       o.machines === false ? null : this.bays,
       o.change === false ? null : this.change,
     );
+    // A station grows when its words need another line, and the pipes have to follow.
     this.ro = new ResizeObserver(() => this.layout());
     this.ro.observe(this.root);
+    for (const k in this.el) if (this.el[k].el) this.ro.observe(this.el[k].el);
     this.theme = new MutationObserver(() => this.colours());
     this.theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mode'] });
     this.mq = matchMedia('(prefers-color-scheme: dark)');

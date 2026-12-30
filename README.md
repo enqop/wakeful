@@ -45,7 +45,7 @@ They are not samples made up for a course. [`shop/`](shop) is a small ticket sho
 
 ## Say what will happen. Then run it.
 
-![A curve is drawn by hand on chart paper, predicting that sales recover. Then the experiment runs, and they do not.](docs/img/predict.gif)
+![A curve is drawn by hand on a chart, predicting that sales recover. Then the experiment runs, and they do not.](docs/img/predict.gif)
 
 Between the lessons there are 35 experiments. Each asks you to commit first: draw the curve, pick an answer, give a number, and say how sure you are. Then it runs, and you see how far off you were. Turn the knobs and run it again.
 

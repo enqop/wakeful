@@ -124,7 +124,7 @@ export class Chart {
     const H = this.svg.clientHeight || 260;
     this.scale();
     const fmt = say[o.unit] || say[''];
-    const L = o.small ? 46 : 54;
+    const L = o.small ? 54 : 58;
     const R = 12;
     const T = 10;
     const B = 22;

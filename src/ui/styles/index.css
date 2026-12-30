@@ -1,29 +1,25 @@
-/* Wakeful: a control room. The wall is enamel tile, the desks are dark, and
-   everything measured is drawn on recorder paper. The design system does the rest. */
+/* Wakeful wears Livery's Onyx theme as it comes: no colour, font, corner or shadow of our
+   own. What is here is the layout of a page, and names for the parts of the drawings. */
 @import 'tailwindcss';
 @import '@enqop/livery/styles.css';
-@import './mimic.css';
+@import '@enqop/livery/themes/onyx.css';
 @import './drawings.css';
 
 :root {
-  /* What the drawings need beyond the theme. */
-  --pipe: light-dark(#17607f, #3f9cc0);
-  --dry: light-dark(#86a294, #454c4a);
-  --dot: light-dark(#e9f6ff, #0b0c0c);
-  --paper: light-dark(#fffef9, #131515);
-  --paperink: light-dark(#12231d, #e9eceb);
-  --grid: light-dark(#cfe0e4, #282c2c);
-  --pencil: light-dark(#5b605d, #b9bdbb);
-  --k1: light-dark(#1f56a8, #5f94e0);
-  --k2: light-dark(#b8860b, #c18f1f);
-  --k3: light-dark(#7a3b86, #b070c0);
-  --a-web: light-dark(#17607f, #4fa9cc);
-  --a-catalog: light-dark(#7a3b86, #c08bd0);
-  --a-checkout: light-dark(#8a5a12, #d3a255);
-  --a-worker: light-dark(#4c5a54, #a3aba8);
-  --screen: #060707;
-  --lcd: #b7c79a;
-  --lcdink: #18210d;
+  /* What the drawings call things. Every colour is one of the theme's. */
+  --flow: var(--chart-5);
+  --pipe: light-dark(var(--chart-5), color-mix(in oklab, var(--chart-5) 62%, var(--background)));
+  --dot: light-dark(var(--card), color-mix(in oklab, var(--chart-5) 30%, var(--foreground)));
+  --dry: var(--edge);
+  --bad: var(--destructive);
+  --again: var(--warning);
+  --k1: var(--chart-1);
+  --k2: var(--chart-2);
+  --k3: var(--chart-3);
+  --a-web: var(--chart-5);
+  --a-catalog: var(--chart-3);
+  --a-checkout: var(--chart-4);
+  --a-worker: var(--muted-foreground);
 }
 
 /* The board needs more width than a page of text. */
@@ -63,12 +59,7 @@
     padding-inline: max(clamp(1rem, 4vw, 2.5rem), calc((100% - 79rem) / 2));
   }
   .band[data-tone='paper'] {
-    background: var(--card);
     border-block-start: var(--border-width) solid var(--border);
-  }
-  .band[data-tone='desk'] {
-    background: var(--background);
-    color: var(--foreground);
   }
   .band[data-tone='wall'] {
     padding-block: 1.5rem 2.25rem;

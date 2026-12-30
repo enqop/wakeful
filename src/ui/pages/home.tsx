@@ -127,14 +127,16 @@ export function HomePage() {
           the idea, and then hands you the real file: a Dockerfile, a Kubernetes manifest, a Terraform plan.{' '}
           {EXPERIMENTS.length} experiments and {INCIDENTS.length} incidents come where you are ready for them.
         </p>
-        <ol className="short mt-8 grid grid-cols-1 gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
+        <ol className="short mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {STAGES.map((x) => (
             <li key={x.id}>
               <a
                 href={x.lessons[0] ? `#learn-${x.lessons[0].id}` : '#learn'}
-                className="group grid h-full grid-cols-[2.75rem_minmax(0,1fr)] content-start border-border border-t py-4 text-foreground no-underline"
+                className="stagecard surface group grid h-full grid-cols-[2.75rem_minmax(0,1fr)] content-start gap-3 p-5 text-foreground no-underline"
               >
-                <span className="stn">{x.n}</span>
+                <span className="stn" data-here={here().stage === x || undefined}>
+                  {x.n}
+                </span>
                 <span className="grid gap-0.5">
                   <span className="type-subheading underline-offset-4 group-hover:underline">{x.name}</span>
                   <span>{x.line}</span>
@@ -162,7 +164,7 @@ export function HomePage() {
               </Say>
             </p>
             <p className="text">
-              In every experiment you commit to a prediction <strong>before</strong> the pen moves. That one habit is
+              In every experiment you commit to a prediction <strong>before</strong> anything runs. That one habit is
               what separates watching from learning.
             </p>
           </div>

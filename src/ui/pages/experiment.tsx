@@ -258,7 +258,7 @@ export function ExperimentPage({ id }: { id: string }) {
       };
       right = j.right;
       head = `${j.word}.`;
-      sub = `On average your line was ${Math.round(j.err * 100)}% of the paper’s height away from the ink.`;
+      sub = `On average your line was ${Math.round(j.err * 100)}% of the chart’s height away from what happened.`;
       off = j.err;
     }
     store.predicted({
@@ -317,7 +317,7 @@ export function ExperimentPage({ id }: { id: string }) {
   const missing =
     v === null
       ? {
-          draw: 'Draw your curve on the paper first.',
+          draw: 'Draw your curve on the chart first.',
           number: 'Move the slider to your estimate.',
           choice: 'Pick an answer first.',
         }[p.type]
@@ -398,7 +398,7 @@ export function ExperimentPage({ id }: { id: string }) {
                   <>
                     <p className="type-label flex items-center gap-2.5">
                       <Spline className="size-6 shrink-0" />
-                      Draw on the paper, from the line to the right edge.
+                      Draw on the chart, from the line to the right edge.
                     </p>
                     <Accordion
                       className="keys"

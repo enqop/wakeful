@@ -97,11 +97,7 @@ export function App() {
       <main id="main" ref={main} tabIndex={-1} key={turn}>
         {page}
       </main>
-      <footer
-        data-tone="desk"
-        data-mode="dark"
-        className="band type-small flex flex-wrap justify-between gap-x-7 gap-y-1 py-6"
-      >
+      <footer data-tone="desk" className="band type-small flex flex-wrap justify-between gap-x-7 gap-y-1 py-6">
         <span>Wakeful. Nightjar and everyone who works there are made up.</span>
         <span>Open source, MIT.</span>
       </footer>
