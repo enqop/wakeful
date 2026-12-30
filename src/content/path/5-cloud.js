@@ -97,6 +97,7 @@ export const FIVE = [
           stack: [
             ['your data', 'you'],
             ['your containers', 'you'],
+            ['Linux', 'you'],
             ['Kubernetes’ brain', 'aws'],
             ['the computer', 'aws'],
             ['power, building', 'aws'],
@@ -124,7 +125,7 @@ export const FIVE = [
           hot: ['ec2'],
         },
         {
-          say: '**EKS** is Kubernetes with the control plane looked after for you. You bring containers.',
+          say: '**EKS** is Kubernetes with the control plane looked after for you. You bring containers. Updating Linux on the machines is still your job, unless you choose Auto Mode.',
           set: { eks: { dim: false } },
           hot: ['eks'],
         },
@@ -358,7 +359,7 @@ export const FIVE = [
           say: 'Take your machines off the list.',
           cmd: 'aws ec2 revoke-security-group-ingress',
           ok: /^aws ec2 revoke/,
-          then: 'Watch the board for a few seconds. The database is healthy. Nobody can reach it.',
+          then: 'Watch the board for a few seconds. The database is healthy. Nobody can reach it. On real AWS, connections that are open may go on for a while, and only new ones fail. That makes it harder to find.',
         },
         {
           say: 'Try the door again.',
@@ -501,17 +502,29 @@ export const FIVE = [
       rungs: [
         {
           name: 'It exists',
-          why: 'Eleven lines, and you have a PostgreSQL. Read them once more and look for what a stranger would like about them.',
+          why: 'Two short blocks, and you have a PostgreSQL. Read them once more and look for what a stranger would like about them.',
           text: `resource "aws_db_instance" "tickets" {
-  identifier          = "tickets"
-  engine              = "postgres"
-  engine_version      = "18"
-  instance_class      = "db.t4g.medium"
-  allocated_storage   = 20
-  username            = "shop"
-  password            = "tickets123"
-  publicly_accessible = true
-  skip_final_snapshot = true
+  identifier             = "tickets"
+  engine                 = "postgres"
+  engine_version         = "18"
+  instance_class         = "db.t4g.medium"
+  allocated_storage      = 20
+  username               = "shop"
+  password               = "tickets123"
+  publicly_accessible    = true
+  vpc_security_group_ids = [aws_security_group.database.id]
+  skip_final_snapshot    = true
+}
+
+resource "aws_security_group" "database" {
+  name = "shop-database"
+
+  ingress {
+    from_port   = 5432
+    to_port     = 5432
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
 }
 `,
         },
@@ -608,7 +621,7 @@ resource "aws_db_subnet_group" "private" {
         ['identifier', 'The name that AWS shows.'],
         [
           'engine_version',
-          'Version 18. Small updates come by themselves, a new large version only when you change this line.',
+          'Version 18. Small updates come by themselves. A new large version comes only when you change this line and add `allow_major_version_upgrade = true`.',
         ],
         ['engine ', 'Which database: PostgreSQL.'],
         ['instance_class', 'The size: how much CPU and memory. The main part of the bill.'],
@@ -616,7 +629,7 @@ resource "aws_db_subnet_group" "private" {
         ['db_name', 'Creates an empty database with this name.'],
         ['username', 'The name of the first user.'],
         [
-          'password            =',
+          'password               =',
           'A password in a file that everybody in the company can read, and that Git remembers for ever. If this ever happens to you: change the password. Deleting the line is not enough.',
         ],
         [
@@ -626,7 +639,7 @@ resource "aws_db_subnet_group" "private" {
         ['skip_final_snapshot', 'If you delete the database, delete it without a last copy.'],
         [
           'manage_master',
-          'AWS makes up a password, keeps it in its own safe, and changes it from time to time. Nobody has to know it.',
+          'AWS makes up a password, keeps it in its own safe, and changes it every seven days. So programs have to read it from the safe, and not from a copy.',
         ],
         ['storage_encrypted', 'What lies on the disk cannot be read by whoever finds the disk.'],
         [
@@ -645,6 +658,10 @@ resource "aws_db_subnet_group" "private" {
           'Put this guest list on its door. `aws_security_group.database.id` points to the block below. From such pointers Terraform knows what to build first.',
         ],
         ['resource "aws_security_group"', 'The guest list itself.'],
+        [
+          '0.0.0.0/0',
+          'Every address on the internet. This line and `publicly_accessible` together open the door to everybody.',
+        ],
         ['ingress', 'Who may come in.'],
         ['from_port', 'Port 5432, the door of PostgreSQL. From and to are the same, so just this one.'],
         ['security_groups = [', 'Not an address, but a group: every machine that belongs to the shop.'],

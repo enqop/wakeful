@@ -213,7 +213,7 @@ CMD ["node", "shop.mjs"]
             {
               id: 'img',
               name: 'Image, layer by layer',
-              read: small ? '258 MB' : '1.8 GB',
+              read: small ? '253 MB' : '1.8 GB',
               stack: [
                 ['your program', fresh('app'), word('app')],
                 ['the libraries', fresh('lib'), word('lib')],
@@ -243,7 +243,7 @@ CMD ["node", "shop.mjs"]
                 ? 'The first build does everything.'
                 : redo
                   ? s.did === 'app'
-                    ? 'You changed one file, and all libraries were installed again. `COPY . .` stands above the installation, and everything below a change is done again.'
+                    ? 'You changed one file, and all libraries were installed again. `COPY . .` stands above the installation, and everything after a change is done again.'
                     : 'The list of libraries changed, so they have to be installed again. That is right.'
                   : 'Only the last layer was made again. With a large program this is the difference between minutes and a second, for everybody, on every change.',
         };
@@ -368,7 +368,7 @@ CMD ["node", "shop.mjs"]
               ? 'They cannot see each other, and one can still starve the other. Walls are not limits.'
               : 'One program took everything, and the shop has nothing left.'
             : s.see && s.use
-              ? 'Walls and limits: that is a container. There is no third ingredient.'
+              ? 'Walls and limits: that is a container. Those are the two main ingredients.'
               : s.see
                 ? 'Each now sees only itself, as if it were alone on the machine.'
                 : s.use
@@ -442,6 +442,8 @@ CMD ["node", "shop.mjs"]
     environment:
       POSTGRES_USER: shop
       POSTGRES_PASSWORD: practice-only
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
 `,
         },
         {
@@ -491,7 +493,7 @@ volumes:
       - tickets:/var/lib/postgresql
       - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "shop"]
+      test: ["CMD", "pg_isready", "-U", "shop", "-h", "127.0.0.1"]
       interval: 2s
       retries: 15
 
@@ -526,12 +528,16 @@ volumes:
           'A file of ours, placed inside the container. PostgreSQL runs it once, when the data folder is still empty.',
         ],
         ['healthcheck', 'A question asked every two seconds: can you answer?'],
+        [
+          'pg_isready',
+          'Asked over the network, at `127.0.0.1`. The first time, PostgreSQL sets itself up without listening there, so it does not say yes too early.',
+        ],
         ['volumes:', 'Folders that outlive containers.'],
       ],
       state: { shop: 'up', seats: 85, leak: false },
       acts: [
         ['Crash the shop', () => ({ shop: 'down' }), (s) => (s.rung === 2 ? { shop: 'up' } : {})],
-        ['Replace the database container', (s) => ({ seats: s.rung ? s.seats : 120, swapped: true })],
+        ['Remove the containers and start again (down, up)', (s) => ({ seats: s.rung ? s.seats : 120, swapped: true })],
         [(s) => (s.leak ? 'Stop the leak' : 'Give the shop a memory leak'), (s) => ({ leak: !s.leak, shop: 'up' })],
       ],
       show: (s) => {
@@ -585,13 +591,13 @@ volumes:
         };
       },
       goals: [
-        ['Lose all sales by replacing one container.', (s) => !s.rung && s.swapped],
+        ['Lose all sales by taking the containers down and up again.', (s) => !s.rung && s.swapped],
         ['Survive a crash without doing anything.', (s) => s.rung === 2 && s.shop === 'down'],
         ['Keep a leak from hurting its neighbours.', (s) => s.rung === 2 && s.leak],
       ],
     },
     spot: {
-      q: 'After every update, a colleague’s shop starts with an empty database. Which line is wrong?',
+      q: 'After every `docker compose down` and `up`, a colleague’s shop starts with an empty database. Which line is wrong?',
       file: 'compose.yaml',
       text: `services:
   shop:
@@ -606,7 +612,7 @@ volumes:
 `,
       line: 8,
       hint: 'There is a volume. Does PostgreSQL write into it?',
-      why: 'The volume exists, but it is mounted at `/tmp/data`, and PostgreSQL 18 keeps its files under `/var/lib/postgresql`. So the real data is still inside the container and goes away with it. Nothing reports an error, which is why you try a restore before you need one.',
+      why: 'The volume exists, but it is mounted at `/tmp/data`, and PostgreSQL 18 keeps its files under `/var/lib/postgresql`. So the real data is in a nameless volume, and the next container does not get that one. Nothing reports an error, which is why you try a restore before you need one.',
     },
     check: [
       {
@@ -648,7 +654,8 @@ volumes:
         'Starting a container means starting one program, with walls and limits around it. The operating system is already running. A virtual machine is a pretend computer, so it first has to boot an operating system of its own.',
     },
     own: {
-      needs: 'Docker, and this repository. No repository? The first two commands work anywhere.',
+      needs:
+        'Docker, and this repository. No repository? The first two commands work anywhere. On a phone? Skip this, nothing later needs it.',
       cmds: [
         ['docker run --rm node:26-alpine ps', 'Inside the container there is only one program: `ps` itself.'],
         [

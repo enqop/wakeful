@@ -11,7 +11,18 @@ resource "aws_subnet" "private" {
   cidr_block        = cidrsubnet(aws_vpc.main.cidr_block, 8, count.index)
 }
 
+# The machines may ask anybody. Nobody may ask them: there is no ingress here yet.
 resource "aws_security_group" "machines" {
   name   = "shop-machines"
   vpc_id = aws_vpc.main.id
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
 }
+
+# To keep this short, the way in and the way out are missing: a load balancer for visitors,
+# and a NAT gateway, without which these machines cannot download anything.

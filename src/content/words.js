@@ -196,6 +196,7 @@ export const WORDS = {
   ],
   cluster: ['Cluster', 'All the computers that one Kubernetes looks after.', 'kubernetes', ['clusters']],
   node: ['Node', 'One computer in a cluster.', 'kubernetes', ['nodes']],
+  nodejs: ['Node.js', 'The program that runs JavaScript outside a browser. The shop is written for it.', 'http'],
   pod: ['Pod', 'One running copy of a program in Kubernetes. Usually a single container.', 'kubernetes', ['pods']],
   deployment: [
     'Deployment',

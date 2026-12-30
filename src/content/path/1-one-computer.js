@@ -344,7 +344,7 @@ export const ONE = [
     title: 'What do they say to each other?',
     problem: 'The connection is open. Now both sides need a common language, so that any browser can talk to any shop.',
     is: [
-      '**HTTP** is that language, and it is plain text. A request says what to do and with what: `GET /` means “show me the front page”, `POST /buy` means “do something: buy”.',
+      '**HTTP** is that language, and you can read it as plain text. (Newer versions pack the same words more tightly.) A request says what to do and with what: `GET /` means “show me the front page”, `POST /buy` means “do something: buy”.',
       'The answer starts with a **status code**. It is the first thing to look at when something is wrong, because it says whose problem it is.',
     ],
     like: 'Like a form with fixed fields. The first number of the code is the short version: **2** fine, **3** look over there, **4** you asked wrongly, **5** I broke.',
@@ -388,7 +388,7 @@ createServer((request, response) => {
         },
         {
           name: 'You can run it for years',
-          why: 'What was added sells no ticket. It is there for whoever looks after the shop: is it well, what is it doing, and how does it stop without dropping anybody?',
+          why: 'You do not need to read all of this yet. Press the lines you are curious about. What was added sells no ticket. It is there for whoever looks after the shop: is it well, what is it doing, and how does it stop without dropping anybody?',
           text: `import { createServer } from 'node:http';
 import { openStore } from './store.mjs';
 
@@ -786,13 +786,7 @@ process.on('SIGTERM', () => {
         'This terminal belongs to Nightjar, the made-up company in Wakeful that sells concert tickets. Nothing you type can break anything real. Type the commands or press them.',
       tasks: [
         {
-          say: 'Which computers are there? The first column is the name.',
-          cmd: 'kubectl get nodes',
-          ok: /^kubectl get no/,
-          then: 'Three computers. Do not worry about the word `kubectl` yet. Look at the names.',
-        },
-        {
-          say: 'Go into the first one. `ssh` opens a terminal on another computer.',
+          say: 'Nightjar has three computers. Go into the first one: `ssh` opens a terminal on another computer, and after it comes the computer’s name.',
           cmd: 'ssh ip-10-0-1-45',
           ok: /^ssh ip-/,
           then: 'See the start of the line? It changed. You are on the server now, and commands run there.',

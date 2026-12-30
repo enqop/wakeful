@@ -1,4 +1,5 @@
-# Needs a Gateway controller in the cluster, such as Traefik or NGINX Gateway Fabric.
+# Needs a Gateway controller that supports `timeouts`, such as Traefik 3.8.
+# NGINX Gateway Fabric accepts this file and ignores the timeout.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

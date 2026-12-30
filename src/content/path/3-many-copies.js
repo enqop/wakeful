@@ -712,9 +712,9 @@ spec:
         },
         {
           say: 'Now empty it, as you would before maintenance.',
-          cmd: 'kubectl drain ip-10-0-1-45',
+          cmd: 'kubectl drain ip-10-0-1-45 --ignore-daemonsets',
           ok: /^kubectl drain/,
-          then: 'Look at the board. The pods from that machine are started on the others.',
+          then: 'Look at the board. The pods from that machine are started on the others. Some helpers run once on every machine, such as the one that collects logs. They cannot move, so `drain` wants to hear that you know about them.',
         },
         {
           say: 'Read what Kubernetes wrote about it.',
@@ -960,6 +960,8 @@ spec:
             runAsUser: 1000
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
 `,
         },
       ],
@@ -1001,6 +1003,11 @@ spec:
         ['securityContext', 'What the program may not do. If someone breaks in, these lines decide how far they get.'],
         ['runAsNonRoot', 'Not as administrator.'],
         ['readOnlyRoot', 'It cannot change its own files.'],
+        [
+          'capabilities',
+          'Linux hands out special rights one by one, such as changing the network. A shop needs none of them.',
+        ],
+        ['seccompProfile', 'It may ask the kernel only for what ordinary programs ask for.'],
       ],
       state: { ev: 'none', gone: false },
       acts: [

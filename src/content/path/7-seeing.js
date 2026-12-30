@@ -256,9 +256,9 @@ export const SEVEN = [
               ? 'Everyone is happy. Make some visitors unlucky.'
               : s.slow === 1
                 ? 'One in a hundred. Even p99 has not noticed yet: it is the 99th, and the unlucky one is the 100th.'
-                : s.slow < 50
+                : s.slow <= 50
                   ? `${s.slow} in a hundred have a terrible day. The median says that nothing has happened. p99 tells you.`
-                  : 'Only now does the median notice. More than half of your visitors have been waiting for a while.',
+                  : 'Only now does the median notice. More than half of your visitors are waiting.',
         };
       },
     },
@@ -429,7 +429,7 @@ export const SEVEN = [
           say: 'What does the program that is waiting have to say?',
           cmd: 'kubectl logs deploy/checkout',
           ok: /^kubectl logs/,
-          then: 'Look at the times at the end of each line. The payment company is slow today. It is not your bug, and it is still your problem.',
+          then: 'Look at how long each call took, at the end of the line. Slow, and not refused: this is another problem than the one in the picture above. The payment company is slow today. It is not your bug, and it is still your problem.',
         },
       ],
     },
@@ -574,7 +574,7 @@ export const SEVEN = [
 
       # The promise is 99.9%. This speed would use up a month of it in two days.
       - alert: ShopLosingVisitors
-        expr: shop:errors:ratio_1h > 14.4 * 0.001 and shop:errors:ratio_5m > 14.4 * 0.001
+        expr: shop:errors:ratio_5m > 14.4 * 0.001 and shop:errors:ratio_1h > 14.4 * 0.001
         labels:
           severity: page
         annotations:
@@ -607,11 +607,14 @@ export const SEVEN = [
         ],
         [
           '14.4',
-          '`0.001` is what the promise allows: one in a thousand. `14.4` times that speed uses up the whole month in about two days. That is worth getting up for. Below it, tomorrow is soon enough.',
+          '`0.001` is what the promise allows: one in a thousand. `14.4` times that speed uses up the whole month in about two days. That is worth getting up for. Below it, tomorrow is soon enough. The same rule fits every busy service. With only a handful of requests an hour, a single failure would wake you.',
         ],
         ['severity', 'Who should hear about it. `page` wakes somebody. `ticket` can wait until morning.'],
         ['summary: More', 'Already better: it is about people.'],
-        ['humanizePercentage', 'Puts the current number into the message: “5% of visitors get an error”.'],
+        [
+          'humanizePercentage',
+          'Puts the number into the message: “5% of visitors get an error”. It is the one on the left of `and`, so the last five minutes: how bad it is now.',
+        ],
         ['runbook', 'Where it says what to do first. Written on a calm day, for a tired reader.'],
       ],
       state: { night: 'none' },
@@ -751,6 +754,9 @@ export const SEVEN = [
         ['Change 14.4 to 1 and run it again', 'Which night fails now, and why?'],
       ],
     },
-    more: ['Google’s SRE book, free to read', 'https://sre.google/sre-book/table-of-contents/'],
+    more: [
+      'Where 14.4 comes from: alerting on SLOs, in Google’s SRE Workbook',
+      'https://sre.google/workbook/alerting-on-slos/',
+    ],
   },
 ];

@@ -219,10 +219,7 @@ export function HomePage() {
             <p className="type-small text-muted-foreground">
               In a trial with almost a thousand students, those with a plain chatbot did 17% worse once it was taken
               away. With one that gave hints instead of answers, that harm was largely gone.{' '}
-              <Out href="https://knowledge.wharton.upenn.edu/article/without-guardrails-generative-ai-can-harm-education/">
-                Bastani et al., 2025
-              </Out>
-              .
+              <Out href="https://ideas.repec.org/a/nas/journl/v122y2025pe2422633122.html">Bastani et al., 2025</Out>.
             </p>
           </div>
           <dl className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">

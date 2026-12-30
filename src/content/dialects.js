@@ -177,7 +177,11 @@ function gateway(s, { cls = s.engine } = {}) {
     notes.least =
       'Cannot be said. How a pod is picked is not part of Gateway API, so it goes into an object that belongs to your proxy.';
   if (s.on5xx && s.tries)
-    notes.retry = 'In the standard since version 1.7, December 2026. Older gateways ignore the field or refuse it.';
+    notes.retry =
+      'In the standard since version 1.7, December 2026. Traefik obeys it from 3.8 on. NGINX Gateway Fabric and the AWS load balancer do not.';
+  if (s.timeout && s.timeout !== 60)
+    notes.timeout =
+      'Not every gateway obeys this. Traefik does from 3.8 on. NGINX Gateway Fabric accepts the line and ignores it.';
   return { lines: L, notes, cls };
 }
 

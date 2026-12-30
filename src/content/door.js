@@ -167,6 +167,19 @@ export const TRY = [
   ['/'],
 ];
 
+/**
+ * The same HTTPRoute, three programs that carry it out. From their own lists, December 2026:
+ * docs.f5.com/nginx-gateway-fabric, traefik/traefik features.go, aws-load-balancer-controller l7gateway.md
+ */
+export const OBEYS = {
+  who: ['NGINX Gateway Fabric', 'Traefik 3.8', 'AWS load balancer'],
+  what: [
+    ['Weights, such as 90 and 10', true, true, true],
+    ['Match on a header', true, true, true],
+    ['`timeouts`', false, true, false],
+    ['`retry`', false, true, false],
+  ],
+};
 export const WHICH = [
   [
     'One server, a few sites',

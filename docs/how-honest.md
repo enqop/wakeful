@@ -38,10 +38,12 @@ How long things take in Kubernetes, Argo CD, Prometheus and AWS: when a dead mac
 
 - **Individual requests.** The simulator works with rates and distributions for each second. A real system has a story for every request.
 - **Averages within a service.** Pods of one service share its load evenly, except behind the gateway, where a sick pod is followed on its own.
+- **Long alert windows.** The usual rule for a fast-burning budget looks at one hour and five minutes. An incident here lasts minutes, so the simulator looks at five minutes and one. The files in [`shop/monitoring`](../shop/monitoring) have the real windows.
 - **The network, mostly.** Packets are not lost, bandwidth is not limited, zones are not further away from each other.
 - **Your code.** Garbage collection, slow start of a warm cache inside a process, thread pools within thread pools.
 - **Databases in depth.** Queries cost time and connections. There are no plans, no indexes, no replicas, no vacuum.
 - **Security, cost and people.** Three of the biggest parts of the job.
+- **Events that are ours.** `SelfHeal` in the events is not a real one. The real Argo CD shows this in its own page. And a canary inside a plain Deployment stands for a tool such as Argo Rollouts.
 - **Commands.** The terminal knows the commands you need for these systems and prints what they print. It is not a shell, and it does not know every flag.
 
 ## What to do with that

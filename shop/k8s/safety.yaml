@@ -9,6 +9,7 @@ spec:
     matchLabels: { app: shop }
 ---
 # More copies when they get busy, fewer when they are not. Needs metrics-server in the cluster.
+# From now on this decides how many there are. So delete `replicas` from shop.yaml.
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:

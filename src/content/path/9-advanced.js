@@ -92,7 +92,8 @@ spec:
         {
           name: 'The one in the repository',
           why: 'One version, a path, and a limit on patience.',
-          text: `# Needs a Gateway controller in the cluster, such as Traefik or NGINX Gateway Fabric.
+          text: `# Needs a Gateway controller that supports \`timeouts\`, such as Traefik 3.8.
+# NGINX Gateway Fabric accepts this file and ignores the timeout.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -122,7 +123,10 @@ spec:
         ['hostnames', 'Only for visitors who asked for this name.'],
         ['matches', 'Which requests this is about.'],
         ['PathPrefix', 'Everything that begins with `/`, and that is everything.'],
-        ['timeouts', 'After five seconds the proxy gives up and says 504. The visitor would have left by then.'],
+        [
+          'timeouts',
+          'After five seconds the proxy gives up and says 504. The visitor would have left by then. Not every controller obeys this line: the front door page has a table of who does what.',
+        ],
         ['backendRefs', 'And where they go.'],
         ['name: shop', 'To the Service called shop.'],
         ['weight: 90', '90 parts…'],
@@ -132,7 +136,7 @@ spec:
           'The Service of the new version. Kubernetes accepts this file even if there is no such Service.',
         ],
         ['port: 80', 'The port of the Service, not of the pod.'],
-        ['rules:', 'The rules, tried one by one.'],
+        ['rules:', 'The rules. If several fit, the most specific one wins, not the first.'],
       ],
       state: {},
       acts: [],
@@ -264,7 +268,7 @@ export const TEN = [
               bad: r > 0.92,
             },
             {
-              name: 'In the queue, on average',
+              name: 'At the till, waiting or paying',
               chips: Array.from({ length: Math.min(50, Math.round(line)) }, () => ({
                 t: '',
                 s: r > 0.92 ? 'crash' : 'start',
@@ -308,6 +312,7 @@ spec:
     matchLabels: { app: shop }
 ---
 # More copies when they get busy, fewer when they are not. Needs metrics-server in the cluster.
+# From now on this decides how many there are. So delete \`replicas\` from shop.yaml.
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -530,7 +535,9 @@ spec:
           text: `export async function ask(url, body) {
   for (let i = 1; ; i++) {
     try {
-      return await fetch(url, { method: 'POST', body, signal: AbortSignal.timeout(2000) });
+      const answer = await fetch(url, { method: 'POST', body, signal: AbortSignal.timeout(2000) });
+      if (answer.status >= 500 || answer.status === 429) throw new Error('HTTP ' + answer.status);
+      return answer;
     } catch (error) {
       if (i === 3) throw error;
     }
@@ -548,7 +555,9 @@ export async function ask(url, body, key) {
   for (let i = 1; ; i++) {
     try {
       const headers = { 'idempotency-key': key };
-      return await fetch(url, { method: 'POST', body, headers, signal: AbortSignal.timeout(2000) });
+      const answer = await fetch(url, { method: 'POST', body, headers, signal: AbortSignal.timeout(2000) });
+      if (answer.status >= 500 || answer.status === 429) throw new Error('HTTP ' + answer.status);
+      return answer;
     } catch (error) {
       if (i === 3 || budget < 1) throw error;
       budget -= 1;
@@ -587,6 +596,14 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
           'Math.random()',
           'Wait up to 0.4 seconds, then up to 0.8. Random, so that a thousand callers do not all come back at the same instant.',
         ],
+        [
+          'answer.status',
+          '`fetch` is content with any answer, also with “503, I cannot” or “429, too many questions”. For us those are failures, so we say so.',
+        ],
+        [
+          'return answer',
+          'It worked, or the answer is a clear no, such as “card declined”. Asking again would not change that.',
+        ],
         ['const sleep', 'A small helper: do nothing for this long.'],
         ['catch', 'It failed, or it took too long.'],
       ],
@@ -599,7 +616,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
       show: (s) => {
         const r = s.rung;
         const e = s.ev;
-        const calls = { none: 100, luck: r ? 101 : 100, load: [100, 300, 110][r], slow: [100, 300, 110][r] }[e];
+        const calls = { none: 100, luck: r ? 101 : 100, load: [100, 300, 120][r], slow: [100, 300, 120][r] }[e];
         const stuck = e === 'slow' && r === 0;
         return {
           boxes: [
@@ -654,7 +671,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
               r === 1
                 ? 'They can handle 100 calls, and you send 300. All other customers of theirs do the same. This is how thirty seconds become an hour.'
                 : r === 2
-                  ? 'The budget is used up after a few retries. From then on you ask once each, and they get a chance to recover.'
+                  ? 'The reserve is used up after about twenty retries. From then on there is one retry for every ten requests at most, and they get a chance to recover.'
                   : 'Not a single unnecessary call. Harsh to your buyers, kind to the system.',
             slow: stuck
               ? 'Nobody gives up, so soon all workers are waiting for the payment company, and checkout answers nobody. No error anywhere: just silence.'

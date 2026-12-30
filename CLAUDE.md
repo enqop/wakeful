@@ -15,4 +15,4 @@ People open this repository for two different reasons, and they need different t
 
 - The site is made of Livery's components. shadcn copies them into `src/ui/components`; leave those files as they are. Pages take them from `src/ui/kit/design.ts` and nowhere else. Read [its rules](https://github.com/enqop/livery) before you write a component or a colour of your own. `npm run design` checks them.
 
-`npm test` runs in about ten seconds. `npm install`, then `npm start` opens the site on http://127.0.0.1:4173, and `npm run dev` shows changes as you make them.
+`npm test` runs in under a minute. `npm install`, then `npm start` opens the site on http://127.0.0.1:4173, and `npm run dev` shows changes as you make them.

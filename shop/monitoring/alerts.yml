@@ -12,7 +12,7 @@ groups:
 
       # The promise is 99.9%. This speed would use up a month of it in two days.
       - alert: ShopLosingVisitors
-        expr: shop:errors:ratio_1h > 14.4 * 0.001 and shop:errors:ratio_5m > 14.4 * 0.001
+        expr: shop:errors:ratio_5m > 14.4 * 0.001 and shop:errors:ratio_1h > 14.4 * 0.001
         labels:
           severity: page
         annotations:

@@ -315,7 +315,7 @@ jobs:
   image:
     needs: test
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
       packages: write
@@ -339,6 +339,10 @@ jobs:
       notes: [
         ['name: Deliver', 'What this is called on GitHub’s page.'],
         ['on:', 'When should it run?'],
+        [
+          'ubuntu-24.04-arm',
+          'An image is built for one kind of processor. The machines in `machines.tf` have ARM processors, so this job runs on one too.',
+        ],
         ['pull_request', 'For every proposed change, before it is added.'],
         ['push:', 'And after something has been pushed.'],
         ['branches:', 'Only the line that counts.'],
@@ -618,7 +622,7 @@ spec:
     spec:
       containers:
         - name: shop
-          image: ghcr.io/nightjar/shop:1.0.0
+          image: ghcr.io/nightjar/shop:b7d04aa
 `,
           },
           {
@@ -695,7 +699,7 @@ spec:
                     name: p ? 'values-production.yaml' : 'values.yaml',
                     paper: true,
                     lines: p
-                      ? ['image:', '  repository: ghcr.io/nightjar/shop', '  tag: 1.0.0', 'replicas: 6']
+                      ? ['image:', '  repository: ghcr.io/nightjar/shop', '  tag: b7d04aa', 'replicas: 6']
                       : [
                           'image:',
                           '  repository: shop',
@@ -716,7 +720,7 @@ spec:
                       '  name: shop',
                       'spec:',
                       `  replicas: ${p ? 6 : 1}`,
-                      `  image: ${p ? 'ghcr.io/nightjar/shop' : 'shop'}:1.0.0`,
+                      `  image: ${p ? 'ghcr.io/nightjar/shop:b7d04aa' : 'shop:1.0.0'}`,
                       '  memory: 192Mi',
                     ],
                   },
@@ -869,7 +873,7 @@ spec:
       ],
       [
         'Argo CD or the pipeline?',
-        'The pipeline makes the image and stops at the registry. Argo CD takes over from there. The pipeline needs no key to your cluster, and that is safer.',
+        'The pipeline makes the image. Then its new label is written into Git, by a person or a robot. Argo CD sees that change and takes over. The pipeline needs no key to your cluster, and that is safer.',
       ],
       [
         'Argo CD or Terraform?',

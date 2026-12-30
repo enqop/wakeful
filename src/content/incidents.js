@@ -735,7 +735,7 @@ export const INCIDENTS = [
         (p) => p.app === 'catalog' && w.rollout.catalog.history.find((h) => h.rev === p.rev)?.spec.logLevel === 'debug',
       ),
     wrong: [
-      { say: 'Drain the sick machine', cmds: [[60, 'kubectl drain {node:pressure}']] },
+      { say: 'Drain the sick machine', cmds: [[60, 'kubectl drain {node:pressure} --ignore-daemonsets']] },
       {
         say: 'Add machines and carry on',
         cmds: [

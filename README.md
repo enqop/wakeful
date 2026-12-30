@@ -103,7 +103,7 @@ None of it is needed. Everything else works without an AI and without a network.
 - **The problem before the tool.** Every tool in this field is an answer. Without the question it is only a list of commands.
 - **Predicting first.** In physics lectures, students who watched a demonstration understood it hardly better than those who never saw it. Those who first had to predict the outcome did clearly better ([Crouch et al., 2004](https://doi.org/10.1119/1.1707018)).
 - **An AI that does not just answer.** Among almost a thousand students, a plain chatbot raised practice scores by 48% and lowered exam scores by 17% once it was taken away. A version that gave hints instead of answers largely avoided the harm ([Bastani et al., 2025](https://knowledge.wharton.upenn.edu/article/without-guardrails-generative-ai-can-harm-education/)).
-- **Failures that feed themselves.** Large outages often go on long after their trigger is gone ([Metastable Failures in the Wild](https://www.usenix.org/publications/loginonline/metastable-failures-wild)). You cannot see that in a command reference, and it is dangerous to try in production.
+- **Failures that feed themselves.** Some of the worst outages go on long after their trigger is gone ([Metastable Failures in the Wild](https://www.usenix.org/publications/loginonline/metastable-failures-wild)). You cannot see that in a command reference, and it is dangerous to try in production.
 
 [How honest is the simulator?](docs/how-honest.md) lists what was checked against real programs, and what is left out.
 

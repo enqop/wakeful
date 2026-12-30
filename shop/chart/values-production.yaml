@@ -1,5 +1,5 @@
 # Only what is different in production.
 image:
   repository: ghcr.io/nightjar/shop
-  tag: 1.0.0
+  tag: b7d04aa # the commit it was made from. A release changes this line
 replicas: 6

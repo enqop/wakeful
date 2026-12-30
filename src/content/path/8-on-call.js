@@ -188,7 +188,7 @@ export const EIGHT = [
         'You can search calmly afterwards, if you keep the evidence',
       ],
       model:
-        'Every minute of searching is a minute without service. Taking back the last change is quick and usually helps, even when I do not know why. The logs and graphs will still be there afterwards.',
+        'Every minute of searching is a minute without service. Taking back the last change is quick and usually helps, even when I do not know why. The graphs will still be there afterwards, and so will the logs, if they are collected somewhere outside the pods.',
     },
     more: ['Google’s SRE book: managing incidents', 'https://sre.google/sre-book/managing-incidents/'],
   },

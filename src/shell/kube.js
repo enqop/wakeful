@@ -511,6 +511,10 @@ export function kubectl(w, args) {
   }
   if (cmd === 'cordon' || cmd === 'uncordon' || cmd === 'drain') {
     const n = findNode(w, args.find((x) => !x.startsWith('-')) || '');
+    if (cmd === 'drain' && !args.includes('--ignore-daemonsets'))
+      throw new Error(
+        `node/${n.name} cordoned\nerror: unable to drain node "${n.name}" due to error: cannot delete DaemonSet-managed Pods (use --ignore-daemonsets to ignore): kube-system/aws-node, kube-system/kube-proxy`,
+      );
     if (cmd === 'drain')
       return {
         out: `node/${n.name} cordoned\n${w.pods

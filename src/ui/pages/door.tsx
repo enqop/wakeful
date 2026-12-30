@@ -4,10 +4,11 @@
 import { ArrowRight, Siren } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { DIALECTS } from '../../content/dialects.js';
-import { ACCIDENTS as accidents, CHAPTER, INTENTS, RULES, specFor, TRY, WHICH } from '../../content/door.js';
+import { ACCIDENTS as accidents, CHAPTER, INTENTS, OBEYS, RULES, specFor, TRY, WHICH } from '../../content/door.js';
 import { parseRule, resolve } from '../../engine/index.js';
 import { type Experiment, experiment, incident } from '../kit/content';
 import {
+  Badge,
   Button,
   Checkbox,
   CodeBlock,
@@ -16,6 +17,12 @@ import {
   Input,
   Select,
   Switch,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -91,7 +98,7 @@ function Dialects() {
       </div>
       <div className="dias grid grid-cols-1 gap-7 lg:grid-cols-2">
         {pane(left, setLeft, 'First language')}
-        {pane(right, setRight, 'Second language')}
+        <div className="hidden lg:block">{pane(right, setRight, 'Second language')}</div>
       </div>
       <p className="type-small text-muted-foreground">
         Every combination you can make here was given to the real NGINX, the real Traefik and a real Kubernetes API, and
@@ -376,9 +383,39 @@ export function DoorPage() {
       </Band>
       <Part
         title="Say it once, read it four ways"
-        lead="Pick what you want. The lines that do it light up in both languages."
+        lead="Pick what you want. The lines that do it light up, in each language."
       >
         <Dialects />
+      </Part>
+      <Part
+        title="Who obeys which line?"
+        lead="Kubernetes accepts all of these lines. That does not mean that the program behind them does what they say, and a line that is ignored gives no error."
+      >
+        <Table label="Which program carries out which part of an HTTPRoute">
+          <TableHeader>
+            <TableRow>
+              <TableHead>In the HTTPRoute</TableHead>
+              {OBEYS.who.map((x) => (
+                <TableHead key={x}>{x}</TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {(OBEYS.what as [string, ...boolean[]][]).map(([line, ...yes]) => (
+              <TableRow key={line}>
+                <TableCell>{rich(line)}</TableCell>
+                {yes.map((y, i) => (
+                  <TableCell key={OBEYS.who[i]}>
+                    <Badge tone={y ? 'success' : 'destructive'}>{y ? 'Yes' : 'No'}</Badge>
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <p className="type-small mt-4 text-muted-foreground">
+          As of December 2026, from their own documentation and code. Look it up for the version you run.
+        </p>
       </Part>
       <Part
         desk

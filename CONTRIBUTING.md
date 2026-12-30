@@ -9,7 +9,7 @@ Three things are especially welcome:
 ## Running it
 
 ```sh
-npm test          # about ten seconds, needs nothing installed
+npm test          # under a minute, needs nothing installed
 
 npm install       # for the site
 npm run dev       # shows changes as you make them

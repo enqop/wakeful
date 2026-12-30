@@ -81,10 +81,17 @@ export const EXPERIMENTS = [
     title: 'Moving house without telling everyone',
     secs: 600,
     focus: ['edge'],
-    ask: 'At 1:00 you point www.nightjar.example at a new load balancer and switch the old one off. The DNS record has a TTL of 300 seconds. Draw the share of visitors who still go to the old address.',
+    ask: 'At 1:00 you point www.nightjar.example at a new load balancer, the machine that receives all visitors, and switch the old one off. The DNS record has a TTL of 300 seconds. Draw the share of visitors who still go to the old address.',
     scene:
       'A TTL is how long everyone’s resolver may keep an answer before asking again. Nothing tells them the answer changed.',
-    predict: { type: 'draw', key: 'stale', unit: '%', max: 1, known: 60, label: 'visitors going to the old address' },
+    predict: {
+      type: 'draw',
+      key: 'stale',
+      unit: '%',
+      max: 1,
+      known: 60,
+      label: 'visitors sent to an address where nobody answers',
+    },
     scn: (k) => ({ setup: [cfg({}, { dns_ttl: k.ttl })], events: [at(60, { do: 'dns' })] }),
     knobs: { ttl: { label: 'TTL', of: [300, 60, 30], say: (v) => `${v} s` } },
     chart: { keys: [['stale', 'still going to the old address']], unit: '%' },
@@ -197,7 +204,7 @@ export const EXPERIMENTS = [
     focus: ['checkout', 'pay'],
     ask: 'Checkout opens a connection to api.payments.example. First it has to look up the address. How many DNS questions leave the pod for that one lookup?',
     scene:
-      'These are the default DNS settings of every Kubernetes pod. The name is correct and the answer is not in any cache.',
+      'These are the default DNS settings of a Kubernetes pod on AWS: Kubernetes adds three endings to a name, and the machine adds a fourth. The name is correct and the answer is not in any cache.',
     predict: {
       type: 'number',
       unit: 'questions',
@@ -424,7 +431,7 @@ export const EXPERIMENTS = [
       return `One machine evicted its pods. They restarted on the others and kept writing, so the next disk filled faster than the first. ${n} of the 3 machines went through it, and at the worst moment ${Math.round(Math.max(...r.span('pending', 0, 1500)))} pods had nowhere to run.`;
     },
     why: [
-      'Eviction is Kubernetes protecting the **machine**, not your service. It removes every pod it can from the node and marks the node off limits for five minutes. The scheduler then does its job and finds the pods a new home.',
+      'Eviction is Kubernetes protecting the **machine**, not your service. A real one first deletes images nobody uses, then removes pods until there is room, starting with the ones that take the most, and new pods stay away for five minutes. Our simulator is blunter and removes them all. The scheduler then does its job and finds the pods a new home.',
       'If the pods are the cause, you have just moved the cause. And each move leaves fewer machines doing more work. When a failure hops from node to node, stop looking at nodes and look at what is hopping.',
     ],
     real: [
@@ -1048,7 +1055,7 @@ export const EXPERIMENTS = [
       `${Math.round(r.at('gw.count', 160))} requests failed, in small blips of about a second: one for each pod that left. With a pause of five seconds before stopping, ${Math.round(r.vs[0].at('gw.count', 160))}. The new version had nothing to do with it.`,
     why: [
       'When a pod is removed, Kubernetes does two things **at the same time**: it tells the pod to stop, and it tells everyone else that the pod is going. The pod hears it at once. The proxy hears it a moment later, by watching the API. In our lab that took the real Traefik 0.7 seconds. In between it sends visitors to a process that has already left.',
-      'The fix is a line that looks like a joke: sleep for five seconds, then stop. Kubernetes has a `preStop` hook with a `sleep` action for exactly this. NGINX hides most of it by asking another pod. Try the second knob.',
+      'The fix is a line that looks like a joke: sleep for five seconds, then stop. Kubernetes has a `preStop` hook with a `sleep` action for exactly this. Our own shop does the same in its code: look for `SIGTERM` in `shop.mjs`. NGINX hides most of it by asking another pod. Try the second knob.',
     ],
     real: [
       ['edit apps/web/values.yaml lifecycle.preStopSleepSeconds=5', 'The pod keeps answering while the news travels.'],
@@ -1180,7 +1187,7 @@ export const EXPERIMENTS = [
     focus: ['web', 'catalog', 'nodes'],
     ask: 'A famous band goes on sale at 0:30 and traffic triples within ten seconds. Pods scale on CPU, and machines are added when pods do not fit. Draw the share of requests that fail.',
     scene:
-      'Autoscaling is on and set up as most guides suggest: target 60% CPU, up to 20 pods per service, up to 8 machines.',
+      'Autoscaling is on and set up as most guides suggest: target 60% of the CPU that each pod requests, up to 20 pods per service, up to 8 machines.',
     predict: { type: 'draw', key: 'bad', unit: '%', max: 1, known: 30, label: 'requests that fail' },
     scn: (k) => ({
       setup: [
@@ -1279,7 +1286,10 @@ export const EXPERIMENTS = [
     real: [
       ['argocd app diff web', 'What differs between git and the cluster.'],
       ['argocd app set web --sync-policy none', 'The emergency brake. Tell your team you pulled it.'],
-      ['kubectl get events', '`SelfHeal` names every field it put back.'],
+      [
+        'kubectl get events',
+        '`SelfHeal` names every field it put back. That line is ours, to make it visible: the real Argo CD writes “Initiated automated sync” and shows the fields in its own page.',
+      ],
     ],
     quiz: {
       q: 'You fixed an outage with kubectl and auto-sync off. It is calm now. What is left to do?',
@@ -1391,7 +1401,10 @@ export const EXPERIMENTS = [
       'It works because the canary is compared with the old pods at the same moment, under the same traffic. That is a far better test than "is the error rate high?", which has to guess what normal is.',
     ],
     real: [
-      ['kubectl rollout status deploy/web', 'Shows the canary, or why it was aborted.'],
+      [
+        'kubectl rollout status deploy/web',
+        'Shows the canary, or why it was aborted. A plain Deployment cannot do this: on a real cluster you need a tool such as Argo Rollouts, and its command is `kubectl argo rollouts get rollout web`.',
+      ],
       ['edit apps/web/values.yaml rollout.canary=true', 'Here: one pod, one minute, then a verdict.'],
     ],
     quiz: {
@@ -1452,11 +1465,14 @@ export const EXPERIMENTS = [
     },
     why: [
       'Every field in the cluster needs exactly **one** owner. Here two controllers compare the same number with two different truths, and each corrects the other for ever. Neither has a bug. Neither logs an error.',
-      'The fix is one `if` in the chart: write `replicas` only when autoscaling is off. The same fight happens with anything that two tools both manage: a certificate, a label, a security group rule that Terraform and a person both edit.',
+      'The fix is one `if` in the chart: write `replicas` only when autoscaling is off. (Take the line out in a quiet hour: at that moment Kubernetes may fall back to a single pod until the autoscaler has counted again.) The same fight happens with anything that two tools both manage: a certificate, a label, a security group rule that Terraform and a person both edit.',
     ],
     real: [
       ['helm template web', 'What git really asks for. Is `replicas` in there?'],
-      ['kubectl get events', 'SuccessfulRescale and SelfHeal, taking turns.'],
+      [
+        'kubectl get events',
+        'SuccessfulRescale and SelfHeal, taking turns. The second one is Wakeful’s own way to show what Argo CD does.',
+      ],
       ['edit apps/web/values.yaml chart.alwaysSetReplicas=false', 'Leave the number to the autoscaler.'],
     ],
     quiz: {
@@ -1868,7 +1884,7 @@ export const EXPERIMENTS = [
       `The cause was gone at 0:50. The outage was not: four minutes later ${pc(r.at('buy', 290))} of purchases went through. The database was asked for ${Math.round(r.at('db.asked', 280))} queries a second instead of the usual ${Math.round(r.at('db.asked', 10))}. Without retries the same system recovered by itself.`,
     why: [
       'Two things kept it down. The slow half minute filled the queue in front of the database. Then every answer came later than the caller was willing to wait, so callers gave up and asked again, which kept the queue full. The database works flat out and most of what it produces is thrown away. This is called a **metastable failure**.',
-      'Try the knobs. Slow for 6 seconds, it recovers. Slow for 8, it never does. With 30% less traffic it always recovers. That is how real ones behave, and why they are so confusing: the same trigger did nothing last week. In a study of large public outages, retries were the loop in over half of them. A retry budget breaks it, because the extra load can no longer grow.',
+      'Try the knobs. Slow for 6 seconds, it recovers. Slow for 8, it never does. With 30% less traffic it always recovers. That is how real ones behave, and why they are so confusing: the same trigger did nothing last week. In a study of 21 outages of this kind, retries were the loop in over half of them. A retry budget breaks it, because the extra load can no longer grow.',
     ],
     more: [
       'Metastable Failures in the Wild (OSDI ’22)',
@@ -1923,7 +1939,7 @@ export const EXPERIMENTS = [
     tell: (r) =>
       `It never came back: ${pc(r.at('browse', 290))} of pages loaded at the end, and the hit rate was still ${pc(r.at('redis.hit', 290))}. With one read per missing page, the hit rate was back at ${pc(r.vs[0].at('redis.hit', 290))}.`,
     why: [
-      'At 92% the cache was not making the site faster. It was the only reason the site **worked**: it hid twelve times more demand than the database can take. Empty it, and all of that arrives at once.',
+      'At 92% the cache was not making the site faster. It was the only reason the site **worked**: without it there are twelve times as many reads, about three times what the database can do in all. Empty it, and all of that arrives at once.',
       'Then it locks. Pages can only be cached if their query finishes before the caller gives up. At this load almost none do, so nothing is cached, so the load stays. If a thousand visitors want the same page, one of them should ask the database and the rest should wait for that answer.',
     ],
     real: [
@@ -2093,7 +2109,7 @@ export const EXPERIMENTS = [
       answer: 1,
     },
     scn: (k) => ({
-      setup: [cfg({ web: { canary: k.how === 'canary' } })],
+      setup: [cfg({ web: { canary: k.how === 'canary' } }), set('slo.spent', 0.4 * 0.001 * 30 * 86400)],
       events: [at(20, { do: 'merge', author: 'dana', msg: 'New checkout button', apps: { web: { image: '7.2.0' } } })],
     }),
     knobs: {
