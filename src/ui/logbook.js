@@ -4,6 +4,7 @@ import { h, fill, md, copy, put } from './dom.js';
 import { answers } from './widgets.js';
 import { byId, EXPERIMENTS } from '../content/experiments.js';
 import { incident, INCIDENTS } from '../content/incidents.js';
+import { firsts as firstTries, overconfidence } from '../content/book.js';
 import * as store from './store.js';
 
 const day = (t) => new Date(t).toLocaleDateString('en', { day: 'numeric', month: 'short' });
@@ -19,9 +20,9 @@ function dial(cal) {
 export function logbookPage() {
   const el = h('article');
   const draw = () => {
-    const b = store.get(); const cal = store.calibration(); const firsts = [...new Map(b.preds.slice().reverse().map((p) => [p.id, p])).values()].reverse().filter((p) => byId(p.id)); const right = firsts.filter((p) => p.right).length; const due = store.due().filter(byId);
-    const n = cal.reduce((s, c) => s + c.n, 0); const over = cal.reduce((s, c) => s + (c.conf / 100) * c.n - c.right, 0) / Math.max(1, n);
-    const verdict = n < 5 ? 'After about five predictions, this shows whether you know what you know.' : over > 0.12 ? 'You are surer than you should be. In an incident, that is what makes people restart the wrong thing.' : over < -0.12 ? 'You know more than you give yourself credit for. Say it aloud sooner.' : 'When you say you are sure, you can be believed. That is rarer than knowing the answers.';
+    const b = store.get(); const cal = store.calibration(); const firsts = firstTries(b).filter((p) => byId(p.id)); const right = firsts.filter((p) => p.right).length; const due = store.due().filter(byId);
+    const n = cal.reduce((s, c) => s + c.n, 0); const over = overconfidence(cal);
+    const verdict = over === null ? 'After about five predictions, this shows whether you know what you know.' : over > 0.12 ? 'You are surer than you should be. In an incident, that is what makes people restart the wrong thing.' : over < -0.12 ? 'You know more than you give yourself credit for. Say it aloud sooner.' : 'When you say you are sure, you can be believed. That is rarer than knowing the answers.';
     const paste = h('textarea', { id: 'paste', rows: 3, placeholder: 'Paste a logbook here' }); const msg = h('p.small', { role: 'status' });
     fill(el,
       h('section.wall.wrap.intro', h('h1', 'Logbook'), h('p.ask', n ? `${firsts.length} of ${EXPERIMENTS.length} experiments, ${right} called correctly on the first try. ${new Set(b.incidents.filter((x) => x.healed).map((x) => x.id)).size} of ${INCIDENTS.length} incidents closed.` : 'Every prediction you make is written down here, with how sure you were. It fills up as you go.')),

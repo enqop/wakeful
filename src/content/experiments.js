@@ -274,7 +274,7 @@ export const EXPERIMENTS = [
     id: 'clean-deploy', ch: 4, title: 'The price of a perfect deploy', secs: 170, focus: ['gw', 'web', 'git', 'argo'],
     ask: 'At 0:30 a new version of web rolls out. The code is fine, the probes are right, and old pods stop only after new ones are ready. Traefik is the proxy, with its defaults. How many requests fail during the whole deploy?',
     scene: 'About 300 visitors a second. Six pods are replaced, one after another.',
-    predict: { type: 'number', min: 1, max: 10000, start: 5, unit: 'failed requests', log: true, truth: (r) => Math.max(1, r.at('gw.count', 160)) },
+    predict: { type: 'number', min: 1, max: 10000, start: 5, unit: 'failed requests', log: true, whole: true, truth: (r) => Math.max(1, r.at('gw.count', 160)) },
     scn: (k) => ({ setup: [door(k.engine, {}, { web: { preStop: k.pre } })], events: [at(30, { do: 'merge', author: 'ravi', msg: 'web 7.1.4: new footer', apps: { web: { image: '7.1.4' } } })] }),
     knobs: { pre: { label: 'An old pod waits before stopping', of: [0, 5], say: (v) => (v ? `${v} s` : 'not at all') }, engine: { label: 'The proxy', of: ['traefik', 'nginx'], say: (v) => PROXY[v] } },
     versus: [{ label: 'waits 5 s before stopping', k: { pre: 5 } }],

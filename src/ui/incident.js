@@ -13,12 +13,11 @@ import { inspector } from './inspector.js';
 import { clock, age } from '../shell/format.js';
 import { incident, INCIDENTS, PLACES, CAUSES } from '../content/incidents.js';
 import { byId } from '../content/experiments.js';
-import { untilPaged, healthy, play, whatIf, cost, LIMIT } from '../content/desk.js';
+import { untilPaged, healthy, play, whatIf, movesOf, damage, amount, judge, named as judgedAs, placeName, causeName, draft, LIMIT } from '../content/desk.js';
 import { slice } from '../engine/index.js';
 import * as store from './store.js';
 
 const WATCH = [['good', 'Good requests', '%', 1], ['user.p99', 'Slowest 1%', 'ms'], ['rps', 'Visitors per second', ''], ['web.busy', 'web: workers busy', '%', 1], ['web.util', 'web: CPU', '%', 1], ['catalog.p99', 'catalog: slowest 1%', 'ms'], ['checkout.fail', 'checkout: failing', '%', 1], ['checkout.busy', 'checkout: workers busy', '%', 1], ['db.util', 'Database: CPU', '%', 1], ['db.asked', 'Database: queries asked per second', ''], ['db.want', 'Database: connections wanted', ''], ['redis.hit', 'Redis: hit rate', '%', 1], ['pay.arr', 'Payments: calls per second', ''], ['pay.fail', 'Payments: failing', '%', 1], ['queue.age', 'Queue: age of the oldest', 'dur'], ['restarts', 'Restarts, total', ''], ['pending', 'Pods with nowhere to run', ''], ['web.pods', 'web: pods', ''], ['catalog.pods', 'catalog: pods', '']];
-const CHANGES = new Set(['push', 'set', 'undo', 'restart', 'deletePod', 'cordon', 'drain', 'argo', 'tf', 'aws', 'shed', 'flag', 'pooler', 'reboot', 'killQuery', 'flush', 'purge', 'dropPoison', 'cleanDisk', 'renew', 'fixSolver', 'patch']);
 
 export function incidentPage(id) {
   const inc = incident(id); const live = new Live(inc.scn, { speed: 1 }); const page = h('article.inc'); const kill = [];
@@ -65,20 +64,20 @@ export function incidentPage(id) {
   function debrief(closed) {
     live.stop(); kill.splice(0).forEach((f) => f()); live.onframe = null; live.onstep = null; const healed = closed && state.healed !== null; const w = live.w; const end = Math.min(LIMIT, Math.max(w.t, paged + 240)); const M = inc.metric || ['good', 'good requests', '%'];
     // Everything typed that changed something, one entry per command.
-    const moves = []; for (const a of live.log) { if (!CHANGES.has(a.do)) continue; const m = moves.find((x) => x.at === a.at && x.line === a.line); if (m) m.acts.push(a); else moves.push({ at: a.at, line: a.line, acts: [a], on: true }); }
-    const T = w.t; const lost = (x) => (inc.metric ? slice(x, M[0], paged, T).reduce((s, v) => s + v, 0) / Math.max(1, T - paged) : cost(x, paged, T)); const unit = inc.metric ? (x) => `${age(x)} average wait` : (x) => `${x < 10 ? x.toFixed(1) : Math.round(x)} s`;
-    const you = lost(w); const none = whatIf(inc, [], end); const ref = play(inc, inc.fix, end).w; const H = state.hyp; const named = H ? inc.where.includes(H.where) && inc.cause.includes(H.cause) : false; const half = H && !named && (inc.where.includes(H.where) || inc.cause.includes(H.cause));
+    const moves = movesOf(live.log);
+    const T = w.t; const lost = (x) => damage(inc, x, paged, T); const unit = (x) => amount(inc, x);
+    const you = lost(w); const none = whatIf(inc, [], end); const ref = play(inc, inc.fix, end).w; const H = state.hyp; const verdict = judgedAs(inc, H); const named = verdict === 'yes'; const half = verdict === 'half';
     store.finished({ id: inc.id, healed, secs: healed ? state.healed - paged : null, cost: you, nothing: lost(none), conf: H?.conf, where: H?.where, cause: H?.cause, named, hints: state.hints });
 
     const chart = new Chart({ secs: end, unit: M[2], max: M[2] === '%' ? 1 : undefined, label: `${M[1][0].toUpperCase()}${M[1].slice(1)}`, series: [] }); kill.push(() => chart.destroy());
     const base = [{ name: 'you', data: slice(w, M[0], 0, T), ink: 'k1' }, { name: 'if nobody had done anything', data: slice(none, M[0], 0, end), ink: 'k2' }, { name: 'one good answer', data: slice(ref, M[0], 0, end), ink: 'k3' }]; chart.set(base); chart.mark(paged);
-    const alt = h('p.alt.small', { role: 'status' }); const replay = () => { const log = moves.filter((m) => m.on).flatMap((m) => m.acts).concat(live.log.filter((a) => !CHANGES.has(a.do))); const off = moves.filter((m) => !m.on).length; if (!off) { chart.set(base); put(alt, ''); return; } const x = whatIf(inc, log.sort((a, b) => a.at - b.at), T); const c = lost(x); chart.set([base[0], { name: 'without what you switched off', data: slice(x, M[0], 0, T), ink: 'k3' }, base[1]]); put(alt, `Without ${off === 1 ? 'that' : 'those'}: ${unit(c)}. With: ${unit(you)}.`); };
-    const effect = (m) => { const log = live.log.filter((a) => !m.acts.includes(a)); const c = lost(whatIf(inc, log, T)) - you; const small = inc.metric ? 5 : Math.max(1, you * 0.03); return Math.abs(c) < small ? ['no', 'made no difference'] : c > 0 ? ['good', inc.metric ? 'this is what helped' : `saved ${unit(c)} of outage`] : ['bad', inc.metric ? 'made it worse' : `cost ${unit(-c)} of outage`]; };
+    const alt = h('p.alt.small', { role: 'status' }); const replay = () => { const log = moves.filter((m) => m.on).flatMap((m) => m.acts).concat(live.log.filter((a) => !moves.some((m) => m.acts.includes(a)))); const off = moves.filter((m) => !m.on).length; if (!off) { chart.set(base); put(alt, ''); return; } const x = whatIf(inc, log.sort((a, b) => a.at - b.at), T); const c = lost(x); chart.set([base[0], { name: 'without what you switched off', data: slice(x, M[0], 0, T), ink: 'k3' }, base[1]]); put(alt, `Without ${off === 1 ? 'that' : 'those'}: ${unit(c)}. With: ${unit(you)}.`); };
+    const effect = (m) => judge(inc, live.log, m, you, paged, T);
     const list = moves.length ? h('ul.moves', moves.slice(0, 14).map((m) => { const e = effect(m); return h('li', { 'data-e': e[0] }, h('label', h('input', { type: 'checkbox', checked: true, onchange: (ev) => { m.on = ev.target.checked; replay(); } }), h('span.tm', clock(m.at)), h('code', m.line)), h('span', e[1])); })) : h('p', 'You changed nothing. That is a decision too, and the orange line shows what it costs.');
 
-    const p = (x) => PLACES.find((y) => y[0] === x)[1]; const c = (x) => CAUSES.find((y) => y[0] === x)[1].toLowerCase();
+    const p = placeName; const c = causeName;
     const judged = !H ? 'You did not write down what you thought it was. Next time, do it before the first command that changes anything. It is the only way to find out how good your instinct is.' : named ? `You wrote ${p(H.where)}, ${c(H.cause)}, ${mmss(H.t - paged)} after the page, ${H.conf}% sure. That is right.` : `You wrote ${p(H.where)}, ${c(H.cause)}, ${H.conf}% sure. ${half ? 'Half of that is right. ' : ''}It was ${p(inc.where[0])}, ${c(inc.cause[0])}.`;
-    const pm = [`# ${inc.title}`, '', `**Impact:** ${inc.metric ? `emails up to ${age(Math.max(...slice(w, 'queue.age', paged, T)))} late` : `${unit(cost(w, 0, T))} of full outage, worst minute ${Math.round(Math.max(...slice(w, 'bad', 0, T)) * 100)}% of requests failing`}`, `**Duration:** ${healed ? `${mmss(state.healed - paged)} from page to recovery` : 'not resolved'}`, '', '## Timeline', '', `- ${clock(paged)} Paged: ${inc.page}`, ...[...moves.map((m) => [m.at, `\`${m.line}\``]), ...state.notes].sort((a, b) => a[0] - b[0]).map(([t, s]) => `- ${clock(t)} ${s}`), healed ? `- ${clock(state.healed)} Recovered` : '', '', '## What happened', '', '(In your own words. What made this possible, not who did it.)', '', '## Why did it take as long as it did?', '', '## What went well, and where were we lucky?', '', '## What will we change?', '', '- '].join('\n');
+    const pm = draft(inc, w, { paged, healed: healed ? state.healed : null, moves, notes: state.notes });
     const area = h('textarea', { id: 'pm', rows: 16, spellcheck: false }); area.value = pm; const next = INCIDENTS[(INCIDENTS.indexOf(inc) + 1) % INCIDENTS.length];
 
     fill(page,

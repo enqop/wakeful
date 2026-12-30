@@ -2,7 +2,8 @@
 // the honest look back afterwards.
 
 import { start, tick, run, slice, avg, podsOf, nodeOf } from '../engine/index.js';
-import { exec } from '../shell/index.js';
+import { exec, age, clock } from '../shell/index.js';
+import { PLACES, CAUSES } from './incidents.js';
 
 export const LIMIT = 1800; // half an hour of incident time
 
@@ -47,3 +48,36 @@ export const whatIf = (inc, acts, secs) => run(inc.scn, acts, secs);
 
 /** Error budget lost between the page and the end, in seconds of full outage. */
 export const cost = (w, from, to) => slice(w, 'bad', from, to).reduce((a, b) => a + b, 0);
+
+// --- looking back ---------------------------------------------------------------
+
+const CHANGES = new Set(['push', 'set', 'undo', 'restart', 'deletePod', 'cordon', 'drain', 'argo', 'tf', 'aws', 'shed', 'flag', 'pooler', 'reboot', 'killQuery', 'flush', 'purge', 'dropPoison', 'cleanDisk', 'renew', 'fixSolver', 'patch']);
+/** Everything typed that changed something, one entry per command. */
+export function movesOf(log) {
+  const out = [];
+  for (const a of log) { if (!CHANGES.has(a.do)) continue; const m = out.find((x) => x.at === a.at && x.line === a.line); if (m) m.acts.push(a); else out.push({ at: a.at, line: a.line, acts: [a], on: true }); }
+  return out;
+}
+/** What a run cost its visitors between the page and `to`, and how to say it. */
+export const damage = (inc, w, paged, to) => (inc.metric ? slice(w, inc.metric[0], paged, to).reduce((s, v) => s + v, 0) / Math.max(1, to - paged) : cost(w, paged, to));
+export const amount = (inc, x) => (inc.metric ? `${age(x)} average wait` : `${x < 10 ? x.toFixed(1) : Math.round(x)} s`);
+
+/** Which moves mattered? Each one is judged by replaying the whole incident without it. */
+export function judge(inc, log, move, you, paged, to) {
+  const c = damage(inc, whatIf(inc, log.filter((a) => !move.acts.includes(a)), to), paged, to) - you; const small = inc.metric ? 5 : Math.max(0.3, you * 0.03);
+  if (Math.abs(c) < small) return ['no', 'made no difference'];
+  return c > 0 ? ['good', inc.metric ? 'this is what helped' : `saved ${amount(inc, c)} of outage`] : ['bad', inc.metric ? 'made it worse' : `cost ${amount(inc, -c)} of outage`];
+}
+export const placeName = (x) => PLACES.find((y) => y[0] === x)?.[1] ?? x;
+export const causeName = (x) => (CAUSES.find((y) => y[0] === x)?.[1] ?? x).toLowerCase();
+/** Did the written hypothesis name the place and the cause? "half" means one of the two. */
+export const named = (inc, h) => { if (!h) return 'none'; const a = inc.where.includes(h.where); const b = inc.cause.includes(h.cause); return a && b ? 'yes' : a || b ? 'half' : 'no'; };
+
+/** A post-mortem with the timeline filled in and the thinking left open. */
+export function draft(inc, w, { paged, healed, moves, notes }) {
+  const T = w.t; const m = (x) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
+  return [`# ${inc.title}`, '', `**Impact:** ${inc.metric ? `emails up to ${age(Math.max(...slice(w, inc.metric[0], paged, T)))} late` : `${amount(inc, cost(w, 0, T))} of full outage, worst minute ${Math.round(Math.max(...slice(w, 'bad', 0, T)) * 100)}% of requests failing`}`,
+    `**Duration:** ${healed !== null ? `${m(healed - paged)} from page to recovery` : 'not resolved'}`, '', '## Timeline', '', `- ${clock(paged)} Paged: ${inc.page}`,
+    ...[...moves.map((x) => [x.at, `\`${x.line}\``]), ...notes].sort((a, b) => a[0] - b[0]).map(([t, s]) => `- ${clock(t)} ${s}`), ...(healed !== null ? [`- ${clock(healed)} Recovered`] : []),
+    '', '## What happened', '', '(In your own words. What made this possible, not who did it.)', '', '## Why did it take as long as it did?', '', '## What went well, and where were we lucky?', '', '## What will we change?', '', '- '].join('\n');
+}

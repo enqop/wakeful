@@ -224,7 +224,7 @@ button { cursor: pointer; }
 .tall .plant { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px clamp(12px, 5vw, 56px); grid-template-areas: 'head head head' 'ctl ctl ctl' 'users edge lb' '. web .' 'catalog pay checkout' 'redis db queue' '. . worker' 'gauges gauges gauges'; }
 .tall.has-gw .plant { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: 'head head head' 'ctl ctl ctl' 'users edge lb' '. web gw' 'catalog pay checkout' 'redis db queue' '. . worker' 'gauges gauges gauges'; }
 .tall .perch { display: none; }
-.tall .gauges { gap: 8px; } .tall .g.face { flex: 1; } .tall .g { flex: 1; padding: 10px 12px; }
+.tall .gauges { gap: 8px; } .tall .g { flex: 1; padding: 10px 12px; } .tall .g.face { flex: 1.9; }
 @media (max-width: 1100px) { .alarms { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (max-width: 700px) {
   .alarms { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 18px; } .alarms span { min-height: 34px; font-size: 13px; }
