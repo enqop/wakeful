@@ -8,6 +8,16 @@ const n = (x) => Math.round(x).toLocaleString('en');
 export function narrate(w, f) {
   const bad = 1 - f.good; const failing = bad > 0.01 ? ` ${pct(bad)} of requests are failing.` : ' Visitors do not notice.';
   if (f.edge.cert <= 0) return 'The certificate has expired. Every browser refuses to connect, and the servers have nothing to do.';
+  if (f.gw) {
+    const g = f.gw; const name = { nginx: 'NGINX', traefik: 'Traefik' }[g.engine]; const [most, how] = g.deal.reduce((a, b) => (b[0] > a[0] ? b : a), [0, 'ok']);
+    if (g.code === '404') return `${pct(g.lost)} of visitors ask for a path that no rule covers. ${name} answers 404 by itself, and no pod ever hears of it.`;
+    if (g.code === '500' && g.byPod < 0.001) return `A share of the visitors is sent to a Service that does not exist. ${name} answers 500 for ${pct(g.lost)} of them. The pods are fine and know nothing about it.`;
+    if (g.code === '500' && how === 'bad' && most > 0.25) return `One pod fails at once, so it is never busy, so it looks like the best choice. It gets ${pct(most)} of all visitors.`;
+    if (g.code === '503') return `Every web pod has been taken off the list. ${name} has nobody to ask, and says so: 503.`;
+    if (g.code === '502') return `A pod that is still on the list does not answer. ${name} tells ${pct(g.lost)} of visitors 502.${g.engine === 'traefik' ? ' It would try another pod if somebody had asked it to.' : ''}`;
+    if (g.code === 'none') return `A pod says nothing at all. ${name} waits for it longer than any visitor does, and ${pct(g.lost)} of them leave.`;
+    if (g.saved > 0.001) return `One pod is broken and nobody notices. ${name} asked it, got no answer and tried another, for ${pct(g.saved)} of visitors.`;
+  }
   const dead = w.nodes.filter((x) => x.deadAt !== null); const fresh = dead.find((x) => !x.notReady);
   if (fresh) {
     const s = w.t - fresh.deadAt;

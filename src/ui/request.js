@@ -12,13 +12,13 @@ import { shown } from './terminal.js';
 
 const at = (t, a) => ({ at: t, ...a }); const p = (path, val) => ({ do: 'patch', path, val });
 const WORLDS = [
-  ['well', 'Everything is fine', {}], ['cold', 'The cache is empty', { events: [at(20, { do: 'flush' })] }], ['wall', 'A firewall rule is missing', { events: [at(5, { do: 'aws', key: 'db_allow_from_nodes', val: false }), at(5, { do: 'flush' })] }],
+  ['well', 'Everything is fine', {}], ['gate', 'NGINX stands in front of web', { setup: [{ do: 'config', door: { engine: 'nginx' } }] }], ['cold', 'The cache is empty', { events: [at(20, { do: 'flush' })] }], ['wall', 'A firewall rule is missing', { events: [at(5, { do: 'aws', key: 'db_allow_from_nodes', val: false }), at(5, { do: 'flush' })] }],
   ['busy', 'Three times the visitors', { setup: [{ do: 'config', apps: { catalog: { replicas: 9 } }, infra: { db_instance_class: 'db.r7g.2xlarge', node_count: 4 } }], events: [at(0, { do: 'surge', x: 3.1, ramp: 10 })] }], ['cert', 'The certificate has expired', { setup: [p('cert.expiresAt', 10)] }],
 ];
 
 export function requestPage() {
   let w; let i = 0; let deep = false; const board = new Board({ gauges: false, machines: false, change: false, onpick: (k) => { const j = hops().findIndex((x) => x.at === k); if (j >= 0) go(j); } });
-  const hops = () => HOPS.filter((x) => !x.miss || deep); const stop = () => hops().findIndex((x) => x.dead?.(w));
+  const hops = () => HOPS.filter((x) => (!x.miss || deep) && (!x.gate || w?.gw)); const stop = () => hops().findIndex((x) => x.dead?.(w));
   const strip = h('div.strip', { role: 'tablist', 'aria-label': 'Hops' }); const card = h('div.hop'); const total = h('b'); const say = h('span'); const outs = h('div.outs');
   const sel = h('select', { id: 'world', onchange: (e) => load(+e.target.value) }, WORLDS.map(([, n], j) => h('option', { value: String(j) }, n))); const miss = h('input', { type: 'checkbox', id: 'miss', onchange: (e) => { deep = e.target.checked; i = Math.min(i, hops().length - 1); draw(); } });
   const el = h('article', h('section.wall.wrap', h('div.rq', h('div', h('h1', 'Follow a request'), h('p.ask', 'Somebody taps on an event. For the next few milliseconds their question travels through everything you will ever be paged for.')), h('div.rqset', h('label', { for: 'world' }, 'Today'), sel, h('label.ck', miss, h('span', 'This page is not in the cache')))), board.root), h('section.wrap.band.rqb', h('div.tot', total, say), strip, card, outs));

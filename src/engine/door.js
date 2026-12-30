@@ -35,9 +35,9 @@ export const rulesOf = (spec) => Object.keys(spec).filter((k) => k.startsWith('r
 
 /** Path prefixes match whole segments: /events covers /events/7 and not /eventsale. Case matters. */
 const fits = (r, q, loose) => {
-  // ingress-nginx with use-regex: rules are patterns, capital letters do not matter, and /ticket also covers /tickets/88.
-  if (loose) return q.path.toLowerCase().startsWith(r.path.toLowerCase()) && (r.type !== 'Exact' || q.path === r.path) && (!r.method || r.method === q.method) ? null : 'the path differs';
-  const path = r.type === 'Exact' ? q.path === r.path : r.path === '/' || q.path === r.path || q.path.startsWith(`${r.path}/`);
+  // ingress-nginx with use-regex: every path becomes a pattern. Capital letters do not matter, and /ticket also covers /tickets/88.
+  const path = loose ? q.path.toLowerCase().startsWith(r.path.toLowerCase()) : r.type === 'Exact' ? q.path === r.path : r.path === '/' || q.path === r.path || q.path.startsWith(`${r.path}/`);
+  if (!path && loose) return 'the path differs';
   if (!path) return r.path.toLowerCase() !== r.path || q.path.toLowerCase() !== q.path ? (r.type === 'Exact' ? q.path.toLowerCase() === r.path.toLowerCase() : q.path.toLowerCase().startsWith(r.path.toLowerCase())) ? 'capital letters count' : 'the path differs' : r.type === 'Exact' && q.path.replace(/\/$/, '') === r.path.replace(/\/$/, '') ? 'the slash at the end counts' : 'the path differs';
   if (r.method && r.method !== q.method) return `only for ${r.method}`;
   for (const [k, v] of r.headers) if (q.headers?.[k] !== v) return `needs the header ${k}: ${v}`;
@@ -51,6 +51,7 @@ const rank = (a, b) => {
 };
 /** Who gets this request, and why not the others? */
 export function resolve(rules, q, loose = false) {
+  if (loose) rules = rules.map((r) => ({ ...r, type: 'PathPrefix' }));
   const req = { method: 'GET', headers: {}, ...q }; const seen = rules.map((r) => ({ r, no: fits(r, req, loose) }));
   const ok = seen.filter((x) => !x.no).sort((a, b) => rank(a.r, b.r)[0]); const win = ok[0]?.r || null;
   return { win, why: ok.length > 1 ? rank(ok[0].r, ok[1].r)[1] : win ? 'the only rule that matches' : 'no rule matches, so the gateway answers 404', trace: seen.map((x) => ({ name: x.r.name, no: x.no || (x.r === win ? null : `matches, but ${rank(win, x.r)[1]}`), won: x.r === win })) };

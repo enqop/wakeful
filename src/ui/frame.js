@@ -10,8 +10,17 @@ const podState = (w, p) => {
   if (n?.deadAt != null) return p.ready ? 'lie' : 'dead'; // still on the list, no longer there
   if (p.started === null) return 'start';
   if (w.t - p.started < specOf(w, p).startup) return p.ready ? 'lie' : 'start';
-  return p.ready ? 'ok' : 'start';
+  if (p.ill === 'down' || p.ill === 'hang') return p.ready ? 'lie' : 'crash';
+  return p.ready ? (p.ill ? 'ill' : 'ok') : 'start';
 };
+
+/** What the gateway is doing with its visitors: who gets how many, and what it says when it cannot. */
+function gateway(w) {
+  const G = w.gw; if (!G) return null;
+  const sum = (f) => G.hit.filter(f).reduce((s, x) => s + x.rps, 0); const all = Math.max(1, sum(() => true)); const lost = Object.values(G.codes || {}).reduce((a, b) => a + b, 0);
+  const sick = (x) => x.kind !== 'ok' && x.kind !== 'slow'; const code = Object.entries(G.codes || {}).sort((a, b) => b[1] - a[1])[0];
+  return { engine: G.spec.engine, lb: G.spec.lb, lost, code: code && code[1] > 0.002 ? code[0] : null, saved: sum((x) => sick(x) && x.saved) / all, byPod: Math.min(lost, sum((x) => sick(x) && !x.saved) / all), n: G.known || 0, split: G.spec.weight, next: G.spec.next, deal: G.hit.map((x) => [x.rps / all, x.kind === 'ok' ? 'ok' : x.kind === 'slow' ? 'slow' : 'bad']) };
+}
 
 export function frame(w) {
   const F = w.flow; const E = (a, b) => w.edges[`${a}>${b}`] || { sent: 0, f: 0, first: 0 };
@@ -37,6 +46,7 @@ export function frame(w) {
   fr.queue = { depth: w.queue.depth, age: w.queue.age, dlq: w.queue.dlq };
   fr.edge = { shed: w.edge.shed, cert: (w.cert.expiresAt - w.t) / 86400, stale: w.dns.stale };
   fr.lb = { n: podsOf(w, 'web').filter((p) => p.ready).length, dead: F.web.dead || 0 };
+  fr.gw = gateway(w);
   fr.nodes = w.nodes.map((n) => ({
     name: n.name, az: n.az, cpu: n.cpu, disk: n.disk, dead: n.deadAt !== null, gone: n.notReady, up: n.ready, sick: n.pressure, off: n.cordoned,
     pods: w.pods.filter((p) => p.node === n.id).sort((a, b) => APPS.indexOf(a.app) - APPS.indexOf(b.app)).map((p) => [p.app, st.get(p.id)]),
@@ -47,7 +57,8 @@ export function frame(w) {
     'web>catalog': pipe(E('web', 'catalog')), 'web>checkout': pipe(E('web', 'checkout')), 'catalog>redis': pipe(E('catalog', 'redis')), 'catalog>db': pipe(E('catalog', 'db')),
     'checkout>db': pipe(E('checkout', 'db')), 'checkout>pay': w.flags.payLater ? [0, 0, 0] : pipe(E('checkout', 'pay')), 'checkout>queue': pipe(E('checkout', 'queue')), 'queue>worker': [w.queue.rate || 0, 0, 0], 'worker>db': pipe(E('worker', 'db')),
   };
-  if (enter < 0.01) for (const k of ['edge>lb', 'lb>web']) fr.pipe[k] = [0, 0, 0];
+  if (fr.gw) { const g = fr.gw; const own = Math.max(0, g.lost - g.byPod); const on = enter * (1 - own); fr.pipe['edge>lb'] = fr.pipe['lb>gw'] = [enter, own, 0]; fr.pipe['gw>web'] = [on, on > 0.01 ? Math.max(g.byPod, F.web.rejShare || 0) : 0, g.saved]; }
+  if (enter < 0.01) for (const k of ['edge>lb', 'lb>web', 'lb>gw', 'gw>web']) fr.pipe[k] = [0, 0, 0];
   for (const a of Object.values(w.alerts)) if (a.firing !== null) { fr.alerts.push(a.name); if (a.page) fr.page = true; }
   const head = w.git.commits.at(-1);
   fr.git = { msg: head.msg, by: head.author, t: head.t, ahead: w.git.unpushed };

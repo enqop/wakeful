@@ -15,7 +15,7 @@ const near = (e, v, t) => (e.predict.log ? Math.abs(Math.log(v / t)) < 0.35 : Ma
 
 export function experimentPage(id, go) {
   const e = byId(id); const p = e.predict; const ch = CHAPTERS.find((c) => c.n === e.ch); const mine = { v: null, conf: null }; let raf = 0; let film = null; let res = null; let base = null;
-  const board = new Board({ focus: e.focus, gauges: false, machines: true, change: e.focus.some((f) => ['git', 'argo'].includes(f)) });
+  const board = new Board({ focus: e.focus, gauges: false, machines: true, reveal: true, change: e.focus.some((f) => ['git', 'argo'].includes(f)) });
 
   // The quiet part before anything happens, so the paper is not empty.
   let before = []; if (p.type === 'draw') { const r = perform(e, {}, false); before = r.span(p.key, 0, p.known); }
@@ -29,7 +29,7 @@ export function experimentPage(id, go) {
   let ans = null; let ask;
   if (p.type === 'choice') { ans = answers('Your prediction', p.options, (i) => { mine.v = i; ready(); }); ask = ans; } else if (p.type === 'number') {
     const lo = p.log ? Math.log(p.min) : p.min; const hi = p.log ? Math.log(p.max) : p.max; const read = h('output.big', { for: 'est' }, '?'); const val = (x) => round(e, p.log ? Math.exp(x) : x);
-    ask = h('div.estimate', h('div', read, h('span', ` ${p.unit}`)), h('input', { id: 'est', type: 'range', min: 0, max: 1000, value: String(Math.round(((p.log ? Math.log(p.start) : p.start) - lo) / (hi - lo) * 1000)), 'aria-label': `Your estimate in ${p.unit}`, oninput: (ev) => { mine.v = val(lo + ((hi - lo) * ev.target.value) / 1000); put(read, mine.v.toLocaleString('en')); ready(); } }), h('div.ends.small.soft', h('span', String(p.min)), h('span', String(p.max))));
+    ask = h('div.estimate', h('div', read, h('span', p.unit[0] === '%' ? p.unit : ` ${p.unit}`)), h('input', { id: 'est', type: 'range', min: 0, max: 1000, value: String(Math.round(((p.log ? Math.log(p.start) : p.start) - lo) / (hi - lo) * 1000)), 'aria-label': `Your estimate in ${p.unit}`, oninput: (ev) => { mine.v = val(lo + ((hi - lo) * ev.target.value) / 1000); put(read, mine.v.toLocaleString('en')); ready(); } }), h('div.ends.small.soft', h('span', String(p.min)), h('span', String(p.max))));
   } else {
     const n = 5; const vals = Array(n).fill((before.at(-1) ?? 0)); const top = p.max;
     ask = h('details.keys', h('summary', 'Use sliders instead of drawing'), h('div.sl', vals.map((v, i) => { const t = p.known + ((e.secs - p.known) * (i + 1)) / n; const out = h('output', '–'); return h('label', h('span', mmss(t)), h('input', { type: 'range', min: 0, max: 1000, value: String(Math.round((v / top) * 1000)), oninput: (ev) => { vals[i] = (top * ev.target.value) / 1000; put(out, (say[p.unit] || say[''])(vals[i])); chart.bend(vals); } }), out); })));
@@ -67,7 +67,7 @@ export function experimentPage(id, go) {
   function tell() {
     const truth = truthOf(e, base); let right; let head; let sub = '';
     if (p.type === 'choice') { right = mine.v === truth; ans.reveal(truth); head = right ? 'You called it.' : 'Not this time.'; } else if (p.type === 'number') {
-      right = near(e, mine.v, truth); const t = round(e, truth); head = right ? 'Close.' : mine.v < truth ? 'More than that.' : 'Less than that.'; sub = `You said ${mine.v.toLocaleString('en')} ${p.unit}. It was ${t.toLocaleString('en')} ${p.unit}.`;
+      right = near(e, mine.v, truth); const t = round(e, truth); head = right ? 'Close.' : mine.v < truth ? 'More than that.' : 'Less than that.'; const u = p.unit[0] === '%' ? p.unit : ` ${p.unit}`; sub = `You said ${mine.v.toLocaleString('en')}${u}. It was ${t.toLocaleString('en')}${u}.`;
     } else { const j = judge(chart.predicted(), base.span(p.key, p.known, e.secs), chart.y1, chart.y0); right = j.right; head = `${j.word}.`; sub = `On average your line was ${Math.round(j.err * 100)}% of the paper’s height away from the ink.`; mine.off = j.err; }
     const old = store.first(e.id); store.predicted({ id: e.id, type: p.type, conf: mine.conf, right, off: mine.off, said: p.type === 'choice' ? p.options[mine.v] : p.type === 'number' ? mine.v : undefined, first: !old });
     const lucky = !right && mine.conf >= 95 ? 'You were certain. Those are the ones worth remembering.' : right && mine.conf <= 25 ? 'You called it a guess, but you knew more than you thought.' : '';

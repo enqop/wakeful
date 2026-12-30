@@ -100,6 +100,8 @@ const DO = {
     if (infra.db_max_connections) w.db.maxConn = infra.db_max_connections;
     if (infra.dns_ttl) w.dns.ttl = infra.dns_ttl;
   },
+  /** Put a gateway in front of web, or take it away, as if it had always been so. */
+  door(w, { do: _do, at: _at, line: _line, engine, ...more }) { const d = engine ? newDoor({ ...PROXIES[engine], ...more }).spec : null; w.gw = d && newDoor(d); w.git.work.door = d && { ...d }; for (const c of w.git.commits) c.door = d && { ...d }; w.doorAt = null; },
   /** One pod goes wrong on its own: down | hang | fail | slow | reset. */
   ill(w, { app = 'web', kind, i = 0, all = false, slowMs }) { const ps = podsOf(w, app).filter((x) => x.ready); for (const p of all ? ps : ps.slice(i, i + 1)) { p.ill = kind; if (slowMs) p.slowMs = slowMs; } },
   well(w, { app = 'web' }) { for (const p of podsOf(w, app)) delete p.ill; },

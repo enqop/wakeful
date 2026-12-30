@@ -25,8 +25,13 @@ function nginx(s, { pods = ['10.0.1.12', '10.0.2.31'] } = {}) {
   add('server {'); add('    listen 80;'); add(`    server_name ${host};`); add(`    proxy_connect_timeout ${s.connect}s;`, s.connect === 60 ? null : 'timeout'); add(`    proxy_read_timeout ${s.timeout || 86400}s;`, s.timeout === 60 ? null : 'timeout');
   const cond = ['error', 'timeout', ...(s.on5xx ? ['http_500', 'http_502', 'http_503'] : []), ...(s.posts ? ['non_idempotent'] : [])];
   if (!s.tries) add('    proxy_next_upstream off;', 'retry'); else { add(`    proxy_next_upstream ${cond.join(' ')};`, s.on5xx || s.posts ? 'retry' : null); if (s.on5xx) add(`    proxy_next_upstream_tries ${s.tries + 1};`, 'retry'); }
-  for (const r of plain) { add(`    location ${r.type === 'Exact' ? `= ${r.path}` : s.loose ? `~* "^${r.path}"` : r.path} {`, why(r)); if (r.method) add(`        limit_except ${r.method} { deny all; }`); add(`        proxy_pass http://${r.to !== 'web' ? r.to : to};`, r.to === 'web' && to !== 'web' ? (testers.length ? 'testers' : 'split') : why(r)); add('    }', why(r)); }
-  add('}'); return { lines: L, notes: {} };
+  for (const r of plain) { add(`    location ${s.loose ? `~* "^${r.path}"` : r.type === 'Exact' ? `= ${r.path}` : r.path} {`, why(r)); if (r.method) add(`        limit_except ${r.method} { deny all; }`); add(`        proxy_pass http://${r.to !== 'web' ? r.to : to};`, r.to === 'web' && to !== 'web' ? (testers.length ? 'testers' : 'split') : why(r)); add('    }', why(r)); }
+  add('}');
+  const notes = {}; const has = (f) => R.some(f);
+  if (has((r) => r.type !== 'Exact' && r.path !== '/')) notes.path = 'NGINX compares letters: `/artists` also covers `/artistsale`. Gateway API compares whole segments, and it does not.';
+  if (s.timeout !== 60) notes.timeout = '`proxy_read_timeout` is the longest **silence**, not the longest request. A pod that drips one byte a second never hits it.';
+  if (s.on5xx && !s.posts) notes.retry = 'Only for requests that are safe to repeat. A POST is not sent twice unless you add `non_idempotent`.';
+  return { lines: L, notes };
 }
 
 function traefik(s, { pods = ['10.0.1.12', '10.0.2.31'] } = {}) {
@@ -38,7 +43,10 @@ function traefik(s, { pods = ['10.0.1.12', '10.0.2.31'] } = {}) {
   add('    web:'); add('      loadBalancer:'); if (LB.traefik[s.lb]) add(`        strategy: ${LB.traefik[s.lb]}`, 'least'); if (time) add('        serversTransport: impatient', 'timeout'); add(`        servers: [${pods.map((p) => `{ url: "http://${p}:8080" }`).join(', ')}]`);
   for (const [n, k, ip] of others(s)) add(`    ${n}: { loadBalancer: { servers: [{ url: "http://${ip}:8080" }] } }`, k);
   if (time) { add('  serversTransports:', 'timeout'); add(`    impatient: { forwardingTimeouts: { dialTimeout: ${s.connect}s, responseHeaderTimeout: ${s.timeout}s } }`, 'timeout'); }
-  return { lines: L, notes: s.lb === 'least' ? { least: 'Traefik has no "fewest in progress of all". p2c picks two pods at random and takes the less busy one, which is nearly as good.' } : {} };
+  const notes = {}; if (R.some((r) => r.type !== 'Exact' && r.path !== '/')) notes.path = 'Traefik compares letters: `/artists` also covers `/artistsale`. Traefik reading an HTTPRoute does not.';
+  if (retry && s.on5xx) notes.retry = 'Without `status`, retry only covers connections that could not be made.';
+  if (s.lb === 'least') notes.least = 'There is no "fewest in progress of all". `p2c` picks two pods at random and takes the less busy one, which is nearly as good.';
+  return { lines: L, notes };
 }
 
 function gateway(s, { cls = s.engine } = {}) {
@@ -49,7 +57,8 @@ function gateway(s, { cls = s.engine } = {}) {
     add(`    - matches: [{ ${m} }]`, why(r)); if (s.timeout && s.timeout !== 60) add(`      timeouts: { request: ${s.timeout < 1 ? `${s.timeout * 1000}ms` : `${s.timeout}s`} }`, 'timeout'); if (s.on5xx && s.tries) add(`      retry: { codes: [500, 502, 503], attempts: ${s.tries} }`, 'retry');
     if (r.to === 'web' && w) { add('      backendRefs:', 'split'); add(`        - { name: web, port: 80, weight: ${100 - s.weight} }`, 'split'); add(`        - { name: ${s.next}, port: 80, weight: ${s.weight} }`, 'split'); } else add(`      backendRefs: [{ name: ${r.to}, port: 80 }]`, why(r));
   }
-  const notes = {}; if (s.lb !== 'turn') notes.least = 'Not part of Gateway API. How a proxy picks a pod is set in that proxy’s own policy object.'; return { lines: L, notes, cls };
+  const notes = {}; if (s.lb !== 'turn') notes.least = 'Cannot be said. How a pod is picked is not part of Gateway API, so it goes into an object that belongs to your proxy.';
+  if (s.on5xx && s.tries) notes.retry = 'In the standard since version 1.7, December 2026. Older gateways ignore the field or refuse it.'; return { lines: L, notes, cls };
 }
 
 function ingress(s) {
@@ -58,7 +67,9 @@ function ingress(s) {
   one('www', [...(LB.ingress[s.lb] ? [['load-balance', LB.ingress[s.lb], 'least']] : []), ...(s.timeout && s.timeout !== 60 ? [['proxy-read-timeout', String(Math.max(1, Math.round(s.timeout))), 'timeout']] : []), ...(s.on5xx ? [['proxy-next-upstream', 'error timeout http_500 http_502 http_503', 'retry'], ['proxy-next-upstream-tries', String(s.tries + 1), 'retry']] : [])], plain, null);
   const canary = [...(testers.length ? [['canary-by-header', testers[0].headers[0][0], 'testers'], ['canary-by-header-value', testers[0].headers[0][1], 'testers']] : []), ...(w ? [['canary-weight', String(s.weight), 'split']] : [])];
   if (canary.length) { add('---', w ? 'split' : 'testers'); one('www-canary', [['canary', 'true', w ? 'split' : 'testers'], ...canary], [{ path: '/', type: 'PathPrefix', to: testers[0]?.to || s.next }], w ? 'split' : 'testers'); }
-  return { lines: L, notes: {} };
+  const notes = {}; if (canary.length) notes[w ? 'split' : 'testers'] = 'A second object that repeats the first, plus annotations. Two objects have to agree, and nothing checks that they do.';
+  if (s.timeout && s.timeout !== 60) notes.timeout = 'A string. Misspell the name and it is accepted, and does nothing.';
+  return { lines: L, notes };
 }
 
 export const DIALECTS = {

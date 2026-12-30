@@ -22,7 +22,7 @@ export const CHAPTERS = [
   { n: 1, id: 'request', title: 'One request', line: 'DNS, TCP and the network, by following a single visitor.', tools: 'dig, curl, nc, Route 53, security groups' },
   { n: 2, id: 'machine', title: 'One machine', line: 'What Linux does when a container asks for more than it was given.', tools: 'cgroups, Docker, top, df, dmesg' },
   { n: 3, id: 'queue', title: 'The queue', line: 'The one idea under most outages: work arrives faster than it leaves.', tools: 'Little’s law, saturation, connection pools' },
-  { n: 4, id: 'door', title: 'The front door', line: 'Something stands between your visitors and your pods, and it makes decisions.', tools: 'NGINX, Traefik, Gateway API, HTTPRoute, load balancing' },
+  { n: 4, id: 'door', title: 'The front door', line: 'Something stands between your visitors and your pods, and it makes decisions.', tools: 'NGINX, Traefik, Gateway API, HTTPRoute, load balancing', page: ['front-door', 'First: how these three fit together'] },
   { n: 5, id: 'cluster', title: 'The cluster', line: 'What Kubernetes notices, how long it takes, and what it gets wrong.', tools: 'kubectl, probes, HPA, node failure' },
   { n: 6, id: 'change', title: 'The change', line: 'Most outages begin with someone improving something.', tools: 'Git, Argo CD, Helm, Terraform, canaries' },
   { n: 7, id: 'seeing', title: 'Seeing', line: 'Which numbers tell you the truth, and which ones calm you down.', tools: 'Prometheus, percentiles, SLOs, burn rate' },

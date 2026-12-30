@@ -36,9 +36,15 @@ export const HOPS = [
   },
   {
     id: 'alb', at: 'lb', title: 'Which pod?', tech: 'Load balancer, Gateway API', ms: () => 1.4,
-    what: 'An HTTPRoute in Kubernetes says "this host goes to web". The AWS controller turned that into a load balancer with the address of every ready web pod, and it picks one. It ends the encrypted connection and starts a new one, so **the packet has a new sender**. The visitor’s address survives only in a header, `X-Forwarded-For`.',
-    from: () => `${ALB}:38122`, to: (w) => `${pod(w, 'web')}:8080`, asks: 'GET /events/1041, X-Forwarded-For: 198.51.100.7',
+    what: 'Somebody wrote in Kubernetes where this host should go, and the AWS controller turned that into a load balancer with a list of addresses. It picks one. It ends the encrypted connection and starts a new one, so **the packet has a new sender**. The visitor’s address survives only in a header, `X-Forwarded-For`.',
+    from: () => `${ALB}:38122`, to: (w) => (w.gw ? '10.0.1.81:8080, a gateway pod' : `${pod(w, 'web')}:8080`), asks: 'GET /events/1041, X-Forwarded-For: 198.51.100.7',
     breaks: 'Its list of pods is only as fresh as its last health check.', cmd: 'aws elbv2 describe-target-health', learn: 'dead-node',
+  },
+  {
+    id: 'gw', at: 'gw', gate: true, title: 'Read it, then choose', tech: 'NGINX, HTTPRoute', ms: () => 0.4,
+    what: 'With a gateway in the cluster the AWS load balancer only delivers to it. The gateway reads the request line and the headers, finds the most specific rule that fits, and picks a pod. It is a **new connection** again, usually one that was already open: a thousand requests need about twenty of them.',
+    from: () => '10.0.1.81:55210', to: (w) => `${pod(w, 'web')}:8080`, asks: 'GET /events/1041, matched PathPrefix /',
+    breaks: 'No rule: 404. A rule that points nowhere: 500. No pod: 503. A pod that does not answer: 502 or 504. Five different problems, and your application has seen none of them.', cmd: 'kubectl describe httproute www', learn: 'fifty-two-or-four',
   },
   {
     id: 'node', at: 'web', title: 'Into the box', tech: 'Linux: network namespace, cgroup', ms: () => 0.1,

@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import { run, start, tick, act, resolve, parseRule, rulesOf, shares, slice } from '../src/engine/index.js';
 import { exec } from '../src/shell/index.js';
 import { DIALECTS, text } from '../src/content/dialects.js';
-import { INTENTS, specFor } from '../src/content/door.js';
+import { INTENTS, specFor, ACCIDENTS, RULES, CHAPTER } from '../src/content/door.js';
+import { byId } from '../src/content/experiments.js';
 
 const real = JSON.parse(readFileSync(new URL('../labs/front-door/measured.json', import.meta.url)));
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: simulator ${a.toFixed(3)}, real ${b.toFixed(3)}`);
@@ -66,6 +67,7 @@ test('rules: segments, letters, methods, slashes', () => {
   assert.equal(who(r('PathPrefix /', 'PathPrefix / POST'), { path: '/x', method: 'POST' }), 'r1'); assert.equal(who(r('PathPrefix /a x=1 y=2', 'PathPrefix /a z=1'), { path: '/a', headers: { x: '1', y: '2', z: '1' } }), 'r0');
   assert.throws(() => parseRule('x', 'events'), /is not a rule/);
   assert.equal(resolve(r('PathPrefix /ticket'), { path: '/Tickets/88' }, true).win?.name, 'r0', 'the old way');
+  assert.equal(resolve(r('Exact /events', 'PathPrefix /events x=1'), { path: '/Events/9' }, true).win?.name, 'r0', 'the old way still reads headers');
 });
 
 test('every intention changes every dialect, or says that it cannot', () => {
@@ -84,3 +86,8 @@ test('the gateway from a terminal', () => {
   go('edit gateway/values.yaml route.site='); go('git commit -m "remove the catch-all"'); go('git push'); upto(70); assert.match(go('curl -I https://www.nightjar.example/'), /404/); assert.ok(w.gw.codes['404'] > 0.99);
 });
 test('a system without a gateway knows nothing about one', () => { const w = run({}, [], 5); assert.match(exec(w, 'kubectl logs deploy/gateway', {}).out, /NotFound/); assert.match(exec(w, 'kubectl get gateways', {}).out, /amazon-alb/); assert.ok(!exec(w, 'ls', {}).out.includes('gateway')); assert.ok(!('gw.lost' in w.series)); });
+test('the numbers on the page are the ones that were measured', () => {
+  for (const a of ACCIDENTS) { const r = a.rows; for (const [who, shown, [k, ...runs]] of r) { const m = runs.map((x) => real.proxies[k][x]); const v = m.reduce((s, x) => s + (a.id === 'slow' ? x.pods['pod-1'] / x.n : x.bad), 0) / m.length; near(shown, v, 0.005, `${a.id}: ${who}`); }
+    const [n, t] = [r[0][1], r[1][1]]; assert.equal(a.better, Math.abs(n - t) < 0.02 ? 'same' : n < t ? 'nginx' : 'traefik', a.id); assert.ok(byId(a.learn)); }
+  for (const id of CHAPTER) assert.ok(byId(id)); for (const t of Object.values(RULES)) parseRule('x', t);
+});
