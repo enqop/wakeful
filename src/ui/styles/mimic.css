@@ -36,10 +36,7 @@
     --hold: oklch(0.834 0.163 86.9);
     --hold-foreground: oklch(0.17 0.035 175.8);
     --hold-soft: light-dark(oklch(0.943 0.04 97), oklch(0.29 0.04 92));
-    --hold-stem: light-dark(oklch(0.19 0.038 175.8), oklch(0.955 0.004 175.8));
-    --hold-stem-width: 4px;
-    --hold-stem-height: 100%;
-    --hold-radius: 0px;
+    --hold-edge: light-dark(oklch(0.19 0.038 175.8), oklch(0.955 0.004 175.8));
 
     /* Light and shadow */
     --depth-control: 0 3px 0 light-dark(oklch(0.19 0.038 175.8 / 0.4), oklch(0 0 0 / 0.6));

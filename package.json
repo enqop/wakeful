@@ -30,7 +30,7 @@
     "design": "enqop-livery check src/ui"
   },
   "devDependencies": {
-    "@enqop/livery": "file:vendor/enqop-livery-0.2.0.tgz",
+    "@enqop/livery": "file:vendor/enqop-livery-no-bars-38df899.tgz",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
