@@ -1,0 +1,70 @@
+{
+  "about": "What real processes did. Made by knee.mjs, retries.mjs and limits.mjs with --json; test/labs.test.mjs holds the simulator to it.",
+  "date": "2026-12-30",
+  "machine": "4 cores, Linux, Node 22, Docker 29",
+  "knee": {
+    "workers": 8,
+    "job": 9.87,
+    "rows": [
+      {
+        "busy": 0.506,
+        "p50": 7.3,
+        "p99": 46.9,
+        "wait": 0.48
+      },
+      {
+        "busy": 0.69,
+        "p50": 8.1,
+        "p99": 46.6,
+        "wait": 1.44
+      },
+      {
+        "busy": 0.783,
+        "p50": 9.1,
+        "p99": 48.7,
+        "wait": 2.11
+      },
+      {
+        "busy": 0.877,
+        "p50": 12.5,
+        "p99": 54,
+        "wait": 5.61
+      },
+      {
+        "busy": 0.949,
+        "p50": 23.7,
+        "p99": 134,
+        "wait": 22.02
+      }
+    ]
+  },
+  "retries": {
+    "slow": [4, 9],
+    "plain": {
+      "good": [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "asked": [41, 31, 46, 45, 47, 288, 148, 231, 195, 223, 218, 217, 161, 263, 246, 210, 204, 217]
+    },
+    "budget": {
+      "good": [1, 1, 1, 1, 0, 0, 0, 0, 0.08, 1, 0.77, 1, 1, 1, 1, 1, 1, 1],
+      "asked": [28, 42, 40, 29, 41, 40, 47, 32, 41, 51, 49, 27, 33, 26, 34, 35, 38, 42]
+    }
+  },
+  "limits": {
+    "free": {
+      "cores": 0.32,
+      "p50": 11.9,
+      "p99": 28.7
+    },
+    "half": {
+      "cores": 0.27,
+      "p50": 17.8,
+      "p99": 307.9,
+      "slices": 102,
+      "stopped": 57
+    },
+    "memory": {
+      "exit": 137,
+      "oomKilled": true
+    }
+  }
+}

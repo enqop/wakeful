@@ -632,6 +632,9 @@ button {
   font: 500 17px/1.1 var(--cond);
   white-space: nowrap;
 }
+[data-k='db'] .read {
+  font-size: 15px;
+}
 .in {
   display: flex;
   flex-direction: column;

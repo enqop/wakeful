@@ -146,7 +146,7 @@ export const INCIDENTS = [
     what: 'While payments were slow, checkout’s calls timed out and were tried again, up to five times. When the provider recovered, that flood went over its limit of 60 requests a second. The limiter counts the requests it refuses, so every retry of a refusal kept checkout over the limit. The trigger was theirs. The loop was yours.',
     tell: '`kubectl logs deploy/checkout` changed from "no response" to `429 Too Many Requests` at the moment the provider recovered. A new error after a recovery is a new problem.',
     prevent: [
-      'A retry **budget**: retries may add at most 10% to traffic.',
+      'A retry **budget** in every layer: retries may add at most 10%. In checkout alone it would not have been enough, because web tries twice as well: 30 x 2 x 1.1 is 66 a second, and the limit is 60.',
       'Never retry a 429 before the time in `Retry-After`.',
       'A circuit breaker on payments, and a way to accept orders without them.',
     ],

@@ -61,7 +61,11 @@ export function incidentPage(id) {
   untilPaged(live.w, inc);
   live.f = frame(live.w);
   const paged = live.w.t;
-  const state = { hyp: null, hints: 0, healed: null, over: false, notes: [] };
+  const state = { hyp: null, hints: 0, healed: null, over: false, notes: [], typed: [] };
+  const share = (over = false) => {
+    const { hyp, hints, healed, notes, typed } = state;
+    store.share({ id: inc.id, t: live.w.t, paged, healed, over, hyp, hints, notes, typed, acts: live.log });
+  };
 
   function briefing() {
     const big = potoo(116, 'calm');
@@ -185,6 +189,10 @@ export function incidentPage(id) {
     const term = new Terminal({
       world: () => live.w,
       act: (acts, line) => live.act(acts, line),
+      typed: (line) => {
+        state.typed.push([live.w.t, line]);
+        setTimeout(share, 0);
+      },
       hello: 'Type help for what is here. Tab completes. Everything you change is written down for the debrief.',
       chips: ['alerts', 'git log', 'kubectl get pods', 'kubectl get events', 'help'],
     });
@@ -220,6 +228,7 @@ export function incidentPage(id) {
             live.w.t,
             `Hypothesis: ${PLACES.find((x) => x[0] === a)[1]}, ${CAUSES.find((x) => x[0] === b)[1].toLowerCase()} (${conf}% sure)`,
           ]);
+          share();
           put(said, `Written down at ${clock(live.w.t)}. Change it whenever you learn something.`);
         },
       },
@@ -327,6 +336,7 @@ export function incidentPage(id) {
       if (w.t % 2 === 0 || !live.timer) draw();
     };
     live.onstep = (w) => {
+      if (w.t % 5 === 0) share();
       if (w.t <= paged + 20) return;
       if (healthy(w, inc)) {
         state.healed ??= w.t;
@@ -341,6 +351,7 @@ export function incidentPage(id) {
         debrief(state.healed !== null);
       }
     };
+    share();
     live.onframe(live.f, live.w);
     live.play();
     kill.push(() => live.stop());
@@ -352,6 +363,7 @@ export function incidentPage(id) {
     live.onframe = null;
     live.onstep = null;
     const healed = closed && state.healed !== null;
+    share(true);
     const w = live.w;
     const end = Math.min(LIMIT, Math.max(w.t, paged + 240));
     const M = inc.metric || ['good', 'good requests', '%'];

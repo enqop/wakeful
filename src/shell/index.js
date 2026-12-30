@@ -60,6 +60,12 @@ const fmtDiff = (d) => {
     .join('\n');
 };
 
+/** HEAD, HEAD~2, HEAD^^ or the start of a commit's name. */
+function revision(g, a) {
+  const back = a.match(/^HEAD(?:~(\d+)|(\^*))$/);
+  return back ? g.commits.at(-1 - (back[1] ? +back[1] : back[2].length)) : g.commits.find((x) => x.sha.startsWith(a));
+}
+
 function git(w, args) {
   const sub = args.shift();
   const g = w.git;
@@ -89,12 +95,7 @@ function git(w, args) {
       .join('\n');
   }
   if (sub === 'show') {
-    const back = args[0]?.match(/^HEAD(?:~(\d+)|(\^*))$/);
-    const c = !args[0]
-      ? head
-      : back
-        ? g.commits.at(-1 - (back[1] ? +back[1] : back[2].length))
-        : g.commits.find((x) => x.sha.startsWith(args[0]));
+    const c = args[0] ? revision(g, args[0]) : head;
     if (!c) throw new Error(`fatal: ambiguous argument '${args[0]}'`);
     const d = c.n ? diffOf(g.commits[c.n - 1], c) : [];
     return `commit ${c.sha}\nAuthor: ${c.author}\nDate:   ${clock(c.t)}\n\n    ${c.msg}\n\n${fmtDiff(d) || '(no configuration changes)'}`;
@@ -117,9 +118,10 @@ function git(w, args) {
         }
       : 'Everything up-to-date';
   if (sub === 'revert') {
-    const c =
-      g.commits.find((x) => args.some((a) => !a.startsWith('-') && x.sha.startsWith(a))) ||
-      (args.includes('HEAD') ? head : null);
+    const c = args
+      .filter((a) => !a.startsWith('-'))
+      .map((a) => revision(g, a))
+      .find(Boolean);
     if (!c || !c.n) throw new Error(`fatal: bad revision '${args.join(' ')}'`);
     return { out: `[main] Revert "${c.msg}"\nNot pushed yet: run git push`, acts: [{ do: 'revert', n: c.n }] };
   }

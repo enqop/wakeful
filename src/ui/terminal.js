@@ -4,7 +4,7 @@ import { h, add } from './dom.js';
 import { exec, complete } from '../shell/index.js';
 
 export class Terminal {
-  /** @param o { world: () => w, act: (acts, line) => void, hello?, chips?: string[] } */
+  /** @param o { world: () => w, act: (acts, line) => void, typed?: (line) => void, hello?, chips?: string[] } */
   constructor(o) {
     this.o = o;
     this.sh = {};
@@ -85,6 +85,7 @@ export class Terminal {
     }
     this.print(`${this.ps.textContent} ${l}`, 'cmd');
     const r = exec(this.o.world(), l, this.sh);
+    this.o.typed?.(l);
     if (r.out) this.print(r.out, r.bad ? 'err' : null);
     if (r.acts.length) this.o.act(r.acts, l);
     this.out.scrollTop = this.out.scrollHeight;

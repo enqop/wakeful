@@ -4,14 +4,13 @@
 // It listens on this machine only.
 
 import { createServer } from 'node:http';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { dirname, extname, join, normalize, sep } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fresh, isBook, merge } from '../src/content/book.js';
+import { isBook } from '../src/content/book.js';
+import { isSession } from '../src/content/session.js';
+import { book, keepBook, keepSession, root } from '../src/cli/files.js';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const home = process.env.POTOO_HOME || join(root, '.potoo');
-const book = join(home, 'logbook.json');
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -35,9 +34,10 @@ export const server = createServer(async (req, res) => {
     if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || ''))
       return send(403, 'This server is for this machine only.'); // another name that points here is somebody else’s page
     const { pathname, search } = new URL(req.url, 'http://localhost');
-    if (pathname === '/api/logbook') {
-      if (req.method === 'GET') return send(200, await readFile(book, 'utf8').catch(() => 'null'), 'application/json');
-      if (req.method !== 'POST') return send(405, 'GET or POST');
+    if (pathname === '/api/logbook' || pathname === '/api/incident') {
+      if (req.method === 'GET' && pathname === '/api/logbook')
+        return send(200, JSON.stringify(book()), 'application/json');
+      if (req.method !== 'POST') return send(405, 'POST');
       // Only this page may write: a form on another site cannot send JSON.
       const from = req.headers.origin;
       if (
@@ -50,14 +50,10 @@ export const server = createServer(async (req, res) => {
         body += c;
         if (body.length > 2e6) return send(413, 'too large');
       }
-      let b = JSON.parse(body);
-      if (!isBook(b)) return send(400, 'not a logbook');
-      if (search !== '?replace') {
-        const was = JSON.parse(await readFile(book, 'utf8').catch(() => 'null'));
-        b = merge(isBook(was) ? was : fresh(), b);
-      } // the command line writes here too
-      await mkdir(home, { recursive: true });
-      await writeFile(book, JSON.stringify(b, null, 2));
+      const d = JSON.parse(body);
+      if (!(pathname === '/api/logbook' ? isBook(d) : isSession(d))) return send(400, 'That is not what goes here.');
+      if (pathname === '/api/incident') keepSession(d);
+      else keepBook(d, search === '?replace');
       return send(204);
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'GET only');

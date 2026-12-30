@@ -7,11 +7,8 @@ import { frame } from './frame.js';
 import { seg, answers, SURE } from './widgets.js';
 import { shown } from './terminal.js';
 import { EXPERIMENTS, CHAPTERS, byId, defaults } from '../content/experiments.js';
-import { perform, truthOf } from '../content/lab.js';
+import { perform, truthOf, close as near, tidy as round } from '../content/lab.js';
 import * as store from './store.js';
-
-const round = (e, v) => (e.predict.whole ? Math.round(v) : v >= 10 ? Math.round(v) : Number(v.toFixed(1)));
-const near = (e, v, t) => (e.predict.log ? Math.abs(Math.log(v / t)) < 0.35 : Math.abs(v - t) / t < 0.1);
 
 export function experimentPage(id, go) {
   const e = byId(id);

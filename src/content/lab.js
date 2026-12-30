@@ -29,3 +29,8 @@ export function perform(e, k = {}, withVersus = true, each = null) {
 }
 export const truthOf = (e, r) =>
   e.predict.type === 'choice' ? e.predict.answer : e.predict.type === 'number' ? e.predict.truth(r) : null;
+
+/** Was a predicted number close enough to say that you knew? */
+export const close = (e, v, truth) =>
+  e.predict.log ? Math.abs(Math.log(v / truth)) < 0.35 : Math.abs(v - truth) / truth < 0.1;
+export const tidy = (e, v) => (e.predict.whole ? Math.round(v) : v >= 10 ? Math.round(v) : Number(v.toFixed(1)));

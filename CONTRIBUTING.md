@@ -1,0 +1,55 @@
+# Taking part
+
+Three things are especially welcome:
+
+- **An incident that happened to you.** With everything that identifies people or companies taken out.
+- **Proof that the simulator is wrong.** Something you measured that behaves differently. Attach the numbers, and if you can, a small lab that makes them.
+- **A sentence that was hard to understand.** If it lost you, it will lose others.
+
+## Running it
+
+```sh
+npm start       # http://127.0.0.1:4173
+npm test        # about ten seconds
+```
+
+Node 20 or newer. There is nothing to install: no dependencies and no build step. What you edit is what runs, in the browser, in the terminal and in the tests. `npx prettier@3 --write .` formats it.
+
+## How the pieces fit
+
+```
+src/engine    the simulated system. Knows nothing about lessons, pages or terminals
+src/shell     turns the world into what kubectl, git, aws and the others would print
+src/content   experiments, incidents, and the logic around them (judging, replaying, the logbook)
+src/ui        the site
+src/cli       the command line
+labs          the same ideas with real processes
+.claude       skills, an examiner and the seal on running incidents, for Claude Code
+```
+
+Three rules hold it together:
+
+1. **The same input gives the same world.** The engine has no clock and no `Math.random`; noise comes from `noise(seed, name, t)`. That is what makes "what if I had not done that?" a fair question, and what lets the terminal look into the browser's incident.
+2. **Every change goes through an action** in `src/engine/index.js`, whoever makes it.
+3. **Every claim is checked.** Lessons are written from the numbers of the run (`tell`), and `expect` says what must be true for the text to make sense. If a test fails after you changed the engine, one of the two is wrong. Find out which. Loosening the check is not an answer.
+
+## Adding an incident
+
+Build it as JSON first, following [docs/scenarios.md](docs/scenarios.md), or with `/forge-incident` in Claude Code.
+
+```sh
+node bin/potoo.mjs check my-incident.json     # fair?
+node bin/potoo.mjs page my-incident.json      # any good?
+```
+
+Watch somebody play it who does not know the answer. That tells you more than anything else. Then move it to `src/content/incidents.js`, where the tests check it in the same way.
+
+Good ones have one cause, one honest clue, and a tempting first move that does not help.
+
+## Adding an experiment
+
+`src/content/experiments.js` begins with a description of the fields. Before you write, answer this: what would most people get wrong, and what do they believe that makes them get it wrong? If most would get it right, it is a fact, not an experiment.
+
+## Writing
+
+Short sentences, ordinary words, in the present tense. Say what happens before you say what it is called. No exclamation marks, no jokes at the expense of somebody who does not know something yet. If a number appears, it comes from a run.

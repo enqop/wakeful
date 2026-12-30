@@ -1,7 +1,7 @@
 // Running an incident: the clock, the shell, the record of what was done, and
 // the honest look back afterwards.
 
-import { start, tick, run, slice, avg, podsOf, nodeOf } from '../engine/index.js';
+import { start, tick, run, slice, avg, podsOf, nodeOf, ACTIONS } from '../engine/index.js';
 import { exec, age, clock } from '../shell/index.js';
 import { PLACES, CAUSES } from './incidents.js';
 
@@ -168,4 +168,64 @@ export function draft(inc, w, { paged, healed, moves, notes }) {
     '',
     '- ',
   ].join('\n');
+}
+
+// --- is it a fair incident? -----------------------------------------------------
+
+/**
+ * Plays an incident every way its author describes and reports what is not true.
+ * An empty list means: it does not end by itself, the answer works, and the
+ * tempting wrong moves do not. Nobody has to take the author's word for it.
+ */
+export function unfair(inc) {
+  const out = [];
+  const nothing = play(inc, [], 1500);
+  if (nothing.paged >= (inc.pageAt || 400))
+    if (!inc.pageAt) out.push('Nothing pages anyone within 400 seconds. Make it hurt more, or set "pageAt".');
+  if (nothing.healedAt !== null && !inc.slowly)
+    out.push(`It ends by itself at ${nothing.healedAt} s, with nobody doing anything.`);
+  const left = nothing.healedAt ?? 1500;
+  const loss = (p) => cost(p.w, 0, 1500);
+  const broken = (p) =>
+    p.out
+      .filter((o) => o.bad || /none/.test(o.line.replace('--sync-policy none', '')))
+      .map((o) => `"${o.line}" says: ${o.out}`);
+  for (const [say, cmds] of [['The answer', inc.fix], ...(inc.also || []).map((a) => [a.say, a.cmds])]) {
+    const p = play(inc, cmds, 1500);
+    out.push(...broken(p).map((x) => `${say}: ${x}`));
+    if (p.healedAt === null || p.healedAt >= left - 200)
+      out.push(`${say}: does not end it${p.healedAt === null ? '' : ` in time (${p.healedAt} s)`}.`);
+    else if (!inc.calm && loss(nothing) >= 2 && loss(p) >= 0.75 * loss(nothing))
+      out.push(`${say}: ends it, but costs nearly as much as doing nothing.`);
+  }
+  for (const m of inc.wrong || []) {
+    const p = play(inc, m.cmds, 1500);
+    out.push(...broken(p).map((x) => `${m.say}: ${x}`));
+    if (p.healedAt !== null && p.healedAt <= left - 30)
+      out.push(`"${m.say}" is listed as a wrong move, but it ends the incident at ${p.healedAt} s.`);
+  }
+  return out;
+}
+
+/** The words an incident needs before anyone can play it. */
+export function incomplete(inc) {
+  const out = [];
+  for (const k of ['id', 'title', 'page', 'brief', 'what', 'tell', 'lesson'])
+    if (typeof inc[k] !== 'string' || !inc[k]) out.push(`"${k}" is missing.`);
+  if (!inc.scn || typeof inc.scn !== 'object') out.push('"scn" is missing: what happens, and when.');
+  for (const [k, n] of [
+    ['fix', 1],
+    ['hints', 3],
+    ['prevent', 1],
+    ['where', 1],
+    ['cause', 1],
+  ])
+    if (!Array.isArray(inc[k]) || inc[k].length < n) out.push(`"${k}" needs at least ${n}.`);
+  for (const x of inc.where || [])
+    if (!PLACES.some(([k]) => k === x)) out.push(`where: "${x}" is not one of ${PLACES.map(([k]) => k).join(', ')}.`);
+  for (const x of inc.cause || [])
+    if (!CAUSES.some(([k]) => k === x)) out.push(`cause: "${x}" is not one of ${CAUSES.map(([k]) => k).join(', ')}.`);
+  for (const a of [...(inc.scn?.setup || []), ...(inc.scn?.events || [])])
+    if (!ACTIONS.includes(a.do)) out.push(`"${a.do}" is not something that can happen here. See docs/scenarios.md.`);
+  return out;
 }

@@ -72,3 +72,13 @@ export function wipe() {
   book = B.fresh();
   save(true);
 }
+
+/** Where the running incident is. Someone at the command line, or Claude Code, can then look at the same one. */
+export function share(s) {
+  if (local)
+    fetch('/api/incident', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ v: 1, by: 'browser', at: Date.now(), ...s }),
+    }).catch(() => {});
+}
