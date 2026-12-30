@@ -27,10 +27,10 @@
     "build": "vite build --logLevel warn",
     "test": "node --test test/*.test.mjs",
     "types": "tsc",
-    "design": "enqop-ui check src/ui"
+    "design": "enqop-livery check src/ui"
   },
   "devDependencies": {
-    "@enqop/ui": "file:vendor/enqop-ui-0.1.0.tgz",
+    "@enqop/livery": "file:vendor/enqop-livery-0.1.0.tgz",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

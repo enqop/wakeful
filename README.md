@@ -116,6 +116,6 @@ It will not teach your fingers a real cluster. For that, use a real one: [iximiu
 
 ## Taking part
 
-The best contributions are a sentence that lost you, an incident that happened to you, and an experiment that proves the simulator wrong. [CONTRIBUTING.md](CONTRIBUTING.md) explains how. The simulator, the lessons and the command line have no dependencies, the site is built with React and [Enqop UI](https://github.com/enqop/ui), and every claim in every lesson is checked by `npm test`.
+The best contributions are a sentence that lost you, an incident that happened to you, and an experiment that proves the simulator wrong. [CONTRIBUTING.md](CONTRIBUTING.md) explains how. The simulator, the lessons and the command line have no dependencies, the site is built with React and [Livery](https://github.com/enqop/livery), and every claim in every lesson is checked by `npm test`.
 
 [MIT licence](LICENSE). The fonts, Special Gothic and Commit Mono, are under the SIL Open Font License.

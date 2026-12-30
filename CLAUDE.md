@@ -1,6 +1,6 @@
 # Wakeful
 
-A simulated production system in plain JavaScript, with lessons and incidents built on it. The simulator, the content, the command line and the tests have no dependencies. The site in `src/ui` is React with the Enqop UI design system.
+A simulated production system in plain JavaScript, with lessons and incidents built on it. The simulator, the content, the command line and the tests have no dependencies. The site in `src/ui` is React with the Livery design system.
 
 People open this repository for two different reasons, and they need different things from you.
 
@@ -13,6 +13,6 @@ People open this repository for two different reasons, and they need different t
 - The files shown in lessons are the files in `shop/`. Change both, or a test fails. Run the changed one with the real tool.
 - Everything that changes the world goes through an action in `src/engine/index.js`.
 
-- The site is made of the components of `@enqop/ui`, which it takes from `src/ui/kit/design.ts` and nowhere else. Read [its rules](https://github.com/enqop/ui) before you write a component or a colour of your own. `npm run design` checks them.
+- The site is made of the components of `@enqop/livery`, which it takes from `src/ui/kit/design.ts` and nowhere else. Read [its rules](https://github.com/enqop/livery) before you write a component or a colour of your own. `npm run design` checks them.
 
 `npm test` runs in about ten seconds. `npm install`, then `npm start` opens the site on http://127.0.0.1:4173, and `npm run dev` shows changes as you make them.

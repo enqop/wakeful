@@ -1,9 +1,9 @@
-@import '@enqop/ui/fonts/special-gothic.css';
-@import '@enqop/ui/fonts/commit-mono.css';
+@import '@enqop/livery/fonts/special-gothic.css';
+@import '@enqop/livery/fonts/commit-mono.css';
 
 @supports (color: light-dark(white, black)) {
   [data-theme='mimic'] {
-    /* This theme in one word. The studio and `enqop-ui theme` open it */
+    /* This theme in one word. The studio and `enqop-livery theme` open it */
     --recipe: 'mimic.sf6c026.b0d5c4d.t50.y5.n12.c60.mhard.eink.hfilled.vgrid.r30.oloud.xspecial-gothic.a60.q20';
 
     /* Colour: light-dark(light, dark) */

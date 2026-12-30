@@ -145,7 +145,7 @@ export function Trips({ of, live, className }: { of: string[]; live: Running; cl
         if (gate && !w.gw) return null;
         const alone = k === 'node' && w.nodes.filter((n: World) => n.deadAt === null).length < 2;
         return (
-          // enqop-allow native-control: a big red button, drawn as one
+          // livery-allow native-control: a big red button, drawn as one
           <button
             key={k}
             type="button"

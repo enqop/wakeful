@@ -1,7 +1,7 @@
 /* Wakeful: a control room. The wall is enamel tile, the desks are dark, and
    everything measured is drawn on recorder paper. The design system does the rest. */
 @import 'tailwindcss';
-@import '@enqop/ui/styles.css';
+@import '@enqop/livery/styles.css';
 @import './mimic.css';
 @import './drawings.css';
 

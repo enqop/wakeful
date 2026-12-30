@@ -89,7 +89,7 @@ function FileView({
       <div className="max-h-[33rem] overflow-auto" tabIndex={0} role="group" aria-label={file}>
         <ol className="code2" ref={list}>
           {rows.map((row, i) => (
-            // enqop-allow clickable: the number of the line is a button, the rest only makes it a bigger target
+            // livery-allow clickable: the number of the line is a button, the rest only makes it a bigger target
             <li
               key={i}
               data-new={fresh.has(i) || undefined}
@@ -98,7 +98,7 @@ function FileView({
                 if (!(e.target as Element).closest('.value')) pick(i);
               }}
             >
-              {/* enqop-allow native-control: a line number in a file */}
+              {/* livery-allow native-control: a line number in a file */}
               <button type="button" className="ln" aria-label={`Explain line ${i + 1}`}>
                 {i + 1}
               </button>

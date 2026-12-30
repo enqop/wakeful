@@ -59,7 +59,7 @@ export function Corner({ ids }: { ids: string[] }) {
         <ul className="hold-list grid gap-1">
           {links.map((x, j) => (
             <li key={wire(x)}>
-              {/* enqop-allow native-control: a sentence of two lines that lights up a line in the drawing */}
+              {/* livery-allow native-control: a sentence of two lines that lights up a line in the drawing */}
               <button
                 type="button"
                 aria-pressed={i === j}

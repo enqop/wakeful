@@ -133,7 +133,7 @@ export function RequestPage() {
         </p>
         <div className="strip" role="group" aria-label="Hops">
           {H.map((h, n) => (
-            // enqop-allow native-control: a piece of a time line, as wide as the time it took
+            // livery-allow native-control: a piece of a time line, as wide as the time it took
             <button
               key={h.id}
               type="button"

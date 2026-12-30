@@ -45,7 +45,7 @@ Three rules hold it together:
 
 ## Changing how it looks
 
-Buttons, switches, tabs, tables and everything else that is not a drawing come from [Enqop UI](https://github.com/enqop/ui). Look there first (`npx enqop-ui docs`), use its colours by name, and write your own CSS last. What is ours is the theme in `src/ui/styles/mimic.css` and the drawings. Try a change at 390 pixels and with the keyboard, in light and in dark.
+Buttons, switches, tabs, tables and everything else that is not a drawing come from [Livery](https://github.com/enqop/livery). Look there first (`npx enqop-livery docs`), use its colours by name, and write your own CSS last. What is ours is the theme in `src/ui/styles/mimic.css` and the drawings. Try a change at 390 pixels and with the keyboard, in light and in dark.
 
 ## Adding or changing a lesson
 
