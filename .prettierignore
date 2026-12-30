@@ -1,5 +1,4 @@
 dist/
-vendor/
 labs/front-door/measured.json
 *.md
 shop/
