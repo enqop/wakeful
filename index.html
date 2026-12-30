@@ -26,8 +26,25 @@
   </head>
   <body>
     <div id="app">
+      <!-- The first page's first words. They are there before the program is, and React takes their place. -->
+      <div id="first" class="min-h-dvh">
+        <header class="border-separator border-b">
+          <div class="page flex h-16 items-center">
+            <span class="type-heading ms-[52px]">Wakeful</span>
+          </div>
+        </header>
+        <div class="band md:pt-21!" data-tone="wall">
+          <h1 class="type-title max-w-[19ch]">Learn how real systems work, from the very beginning</h1>
+          <p class="type-lead mt-4 max-w-[64ch]">
+            Docker, Kubernetes, AWS, Terraform and the rest, explained from zero. You see each idea, change it, and
+            break it.
+          </p>
+        </div>
+      </div>
+      <script>
+        if (!/^#?(home)?$/.test(location.hash)) document.getElementById('first').remove();
+      </script>
       <noscript>
-        <h1>Learn how real systems work, from the very beginning</h1>
         <p>
           Wakeful explains servers, Docker, Kubernetes, AWS and Terraform on a small simulated company in your browser.
           It needs JavaScript, and nothing else: no account and no server.

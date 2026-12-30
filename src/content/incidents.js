@@ -621,7 +621,7 @@ export const INCIDENTS = [
     what: 'The TLS certificate expired. It renews itself 30 days before the end, but a clean-up of IAM policies had removed the permission cert-manager needs to prove it owns the domain. It failed quietly 744 times. Then every browser refused to connect, and the servers had nothing to do.',
     tell: 'Web’s request rate fell to zero while visitors failed at 100%. Errors with no traffic behind them happen **before** your servers.',
     prevent: [
-      'Alert on days left: 21 days is a ticket, 7 days is a page. The ticket had been open for a week.',
+      'Alert on days left: 21 days is a ticket, 7 days is a page. The ticket had been open for two weeks.',
       'Test the site from outside, with a real TLS handshake.',
       'Alert when a renewal fails, not only when a certificate is old.',
     ],

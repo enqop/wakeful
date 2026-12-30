@@ -2,8 +2,13 @@ import { podsOf, nodeOf, specOf, requested, NODE, APPS, LABEL, drift, GRACE } fr
 import { doorKubectl } from './door.js';
 import { age, table, clock, podIp, logs, pct } from './format.js';
 
-export const KEY_OF = Object.fromEntries(Object.entries(LABEL).map(([k, v]) => [v.toLowerCase(), k]));
+// No prototypes: "constructor" is a word somebody can type.
+export const KEY_OF = {
+  __proto__: null,
+  ...Object.fromEntries(Object.entries(LABEL).map(([k, v]) => [v.toLowerCase(), k])),
+};
 const ENV = {
+  __proto__: null,
   WORKERS: 'workers',
   MAX_QUEUE: 'queueMax',
   DB_POOL_SIZE: 'pool',
@@ -25,6 +30,7 @@ export const parseVal = (v) =>
         : v.replace(/^["']|["']$/g, '');
 
 const KIND = {
+  __proto__: null,
   po: 'pods',
   pod: 'pods',
   pods: 'pods',
@@ -54,6 +60,9 @@ const KIND = {
   httproutes: 'httproutes',
   gateway: 'gateways',
   gateways: 'gateways',
+  pdb: 'pdb',
+  poddisruptionbudget: 'pdb',
+  poddisruptionbudgets: 'pdb',
 };
 
 const flagOf = (args, ...names) => {
@@ -118,7 +127,8 @@ const nodeStatus = (n) =>
   `${n.notReady ? 'NotReady' : n.ready ? 'Ready' : 'NotReady'}${n.cordoned ? ',SchedulingDisabled' : ''}`;
 
 function get(w, args) {
-  const wide = flagOf(args, '-o', '--output') === 'wide';
+  const form = flagOf(args, '-o', '--output');
+  const wide = form === 'wide';
   const sel = flagOf(args, '-l', '--selector');
   has(args, '-A', '--all-namespaces');
   has(args, '-w', '--watch');
@@ -126,7 +136,19 @@ function get(w, args) {
   flagOf(args, '-n', '--namespace');
   let [kind, name] = args;
   if (kind?.includes('/')) [kind, name] = kind.split('/');
+  if (kind === 'all')
+    return ['pods', 'services', 'deployments', 'hpa']
+      .map((x) => get(w, [x]))
+      .filter((x) => !x.startsWith('No resources'))
+      .join('\n\n');
   const k = KIND[kind];
+  if (/yaml|json/.test(form || '')) {
+    if (k !== 'deployments' || !name)
+      throw new Error('Here -o yaml works for one deployment: kubectl get deploy web -o yaml');
+    return manifest(appOf(w, name), w.live[appOf(w, name)]);
+  }
+  // Nightjar has none, so a drain takes all pods of a machine at once.
+  if (k === 'pdb') return 'No resources found in default namespace.';
   if (!k)
     throw new Error(
       kind
@@ -432,14 +454,15 @@ export function kubectl(w, args) {
     const lines = w.flow[app].n ? logs(w, app, Math.min(60, n), null, pod) : [];
     return (
       [...broken.slice(0, 3).map((p) => `${clock(p.last.t)}.000Z FATAL ${p.last.msg}`), ...lines]
+        .sort((x, y) => (x.slice(0, 12) < y.slice(0, 12) ? -1 : 1))
         .slice(-Math.max(1, n))
         .join('\n') || '(no output: no running container)'
     );
   }
   if (cmd === 'scale') {
-    const n = parseInt(flagOf(args, '--replicas'), 10);
+    const n = Number(flagOf(args, '--replicas') ?? Number.NaN);
     const a = appOf(w, KIND[args[0]] ? args[1] : args[0]);
-    if (!(n >= 0 && n <= 60)) throw new Error('error: --replicas must be between 0 and 60');
+    if (!(Number.isInteger(n) && n >= 0 && n <= 60)) throw new Error('error: --replicas must be between 0 and 60');
     return { out: `deployment.apps/${a} scaled`, acts: [{ do: 'set', app: a, patch: { replicas: n } }] };
   }
   if (cmd === 'rollout') {
@@ -447,6 +470,12 @@ export function kubectl(w, args) {
     const rev = parseInt(flagOf(args, '--to-revision') || '0', 10);
     const a = appOf(w, KIND[args[0]] ? args[1] : args[0]);
     const ro = w.rollout[a];
+    if (sub === 'undo' && !ro.history.some((h) => (rev ? h.rev === rev : h.rev !== ro.rev)))
+      throw new Error(
+        rev
+          ? `error: unable to find specified revision ${rev} in history`
+          : `error: no rollout history found for deployment "${a}"`,
+      );
     if (sub === 'undo') return { out: `deployment.apps/${a} rolled back`, acts: [{ do: 'undo', app: a, rev }] };
     if (sub === 'restart') return { out: `deployment.apps/${a} restarted`, acts: [{ do: 'restart', app: a }] };
     if (sub === 'history')
@@ -627,6 +656,11 @@ export function argocd(w, args) {
   throw new Error('Try: argocd app list|get|diff|sync|set|rollback <app>');
 }
 
+/** A Deployment, written out. */
+function manifest(a, s) {
+  return `apiVersion: apps/v1\nkind: Deployment\nmetadata: { name: ${a}, labels: { app: ${a} } }\nspec:\n${s.hpaMax && !s.pinReplicas ? '  # replicas is left out: the HorizontalPodAutoscaler owns it' : `  replicas: ${s.replicas}`}\n  selector: { matchLabels: { app: ${a} } }\n  template:\n    spec:\n      containers:\n        - name: ${a}\n          image: nightjar/${a}:${s.image}\n          resources:\n            requests: { cpu: ${s.cpuRequest}m, memory: ${s.memRequest}Mi }\n            limits: { ${s.cpuLimit ? `cpu: ${s.cpuLimit}m, ` : ''}memory: ${s.memLimit}Mi }`;
+}
+
 export function helm(w, args) {
   const sub = args.shift();
   const a = args.find((x) => APPS.includes(x));
@@ -641,8 +675,7 @@ export function helm(w, args) {
       .map(([k, v]) => `${v}: ${w.live[a][k]}`)
       .join('\n');
   if (sub === 'template') {
-    const s = w.git.work.apps[a];
-    return `apiVersion: apps/v1\nkind: Deployment\nmetadata: { name: ${a}, labels: { app: ${a} } }\nspec:\n${s.hpaMax && !s.pinReplicas ? '  # replicas is left out: the HorizontalPodAutoscaler owns it' : `  replicas: ${s.replicas}`}\n  selector: { matchLabels: { app: ${a} } }\n  template:\n    spec:\n      containers:\n        - name: ${a}\n          image: nightjar/${a}:${s.image}\n          resources:\n            requests: { cpu: ${s.cpuRequest}m, memory: ${s.memRequest}Mi }\n            limits: { ${s.cpuLimit ? `cpu: ${s.cpuLimit}m, ` : ''}memory: ${s.memLimit}Mi }`;
+    return manifest(a, w.git.work.apps[a]);
   }
   if (sub === 'rollback' || sub === 'upgrade')
     throw new Error(

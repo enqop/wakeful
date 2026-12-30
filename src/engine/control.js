@@ -329,6 +329,7 @@ export const RULES = [
   {
     name: 'CertificateExpiresSoon',
     for: 0,
+    from: (w) => w.cert.expiresAt - 14 * 86400, // long before this story began
     test: (w) => w.cert.expiresAt - w.t < 14 * 86400,
     say: (w) => {
       const d = (w.cert.expiresAt - w.t) / 86400;
@@ -366,7 +367,7 @@ export function stepWatch(w) {
           name: r.name,
           page: !!r.page,
           since: w.t,
-          firing: r.for === 0 ? w.t : null,
+          firing: r.for === 0 ? Math.min(w.t, r.from?.(w) ?? w.t) : null,
           say: r.say(w),
           clear: 0,
         };

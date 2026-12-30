@@ -138,6 +138,9 @@ export const named = (inc, h) => {
   return a && b ? 'yes' : a || b ? 'half' : 'no';
 };
 
+/** For how long almost nobody could do it, in seconds, between the page and `to`. */
+export const dark = (w, what, from, to) => slice(w, what, from, to).filter((v) => v < 0.1).length;
+
 /** A post-mortem with the timeline filled in and the thinking left open. */
 export function draft(inc, w, { paged, healed, moves, notes }) {
   const T = w.t;
@@ -145,16 +148,19 @@ export function draft(inc, w, { paged, healed, moves, notes }) {
   return [
     `# ${inc.title}`,
     '',
-    `**Impact:** ${inc.metric ? `emails up to ${age(Math.max(...slice(w, inc.metric[0], paged, T)))} late` : `${amount(inc, cost(w, 0, T))} of full outage, worst minute ${Math.round(Math.max(...slice(w, 'bad', 0, T)) * 100)}% of requests failing`}`,
+    `**Impact:** ${inc.metric ? `emails up to ${age(Math.max(...slice(w, inc.metric[0], paged, T)))} late` : `${amount(inc, cost(w, paged, T))} of full outage, worst minute ${Math.round(Math.max(...slice(w, 'bad', paged, T)) * 100)}% of requests failing`}`,
     `**Duration:** ${healed !== null ? `${m(healed - paged)} from page to recovery` : 'not resolved'}`,
     '',
     '## Timeline',
     '',
-    `- ${clock(paged)} Paged: ${inc.page}`,
-    ...[...moves.map((x) => [x.at, `\`${x.line}\``]), ...notes]
+    ...[
+      [paged, `Paged: ${inc.page}`],
+      ...moves.map((x) => [x.at, `\`${x.line}\``]),
+      ...notes,
+      ...(healed !== null ? [[healed, 'Recovered']] : []),
+    ]
       .sort((a, b) => a[0] - b[0])
       .map(([t, s]) => `- ${clock(t)} ${s}`),
-    ...(healed !== null ? [`- ${clock(healed)} Recovered`] : []),
     '',
     '## What happened',
     '',

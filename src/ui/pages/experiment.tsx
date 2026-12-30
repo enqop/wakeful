@@ -499,16 +499,13 @@ export function ExperimentPage({ id }: { id: string }) {
 /** The numbers of a changed run next to those of the first one. */
 function compare(e: Experiment, now: Run, was: Run) {
   const show = (units as unknown as Record<string, (v: number) => string>)[e.chart.unit] ?? String;
-  const [key, name] = e.chart.keys[0];
   const of = (r: Run) => {
-    const v: number[] = r.span(key, 0, e.secs);
-    return `between ${show(Math.min(...v))} and ${show(Math.max(...v))}, ${show(v[v.length - 1])} at the end`;
+    const v: number[] = r.span(e.chart.keys[0][0], 0, e.secs);
+    const [lo, hi, end] = [Math.min(...v), Math.max(...v), v[v.length - 1]].map(show);
+    return lo === hi ? `${lo} all the time` : `between ${lo} and ${hi}, and ${end} at the end`;
   };
   const [a, b] = [of(now), of(was)];
-  const what = name ? `${name[0].toUpperCase()}${name.slice(1)}` : 'The line';
-  return a === b
-    ? `${what}: ${a}. The change made no difference to this line.`
-    : `${what} with your change: ${a}. In the first run: ${b}.`;
+  return a === b ? `No difference: ${a}, as in your first run.` : `With your change: ${a}. In your first run: ${b}.`;
 }
 
 function Knobs({ e, twist, said }: { e: Experiment; twist: (k: Record<string, unknown>) => void; said: string }) {

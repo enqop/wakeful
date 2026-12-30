@@ -133,6 +133,8 @@ export class Board {
       o.machines === false ? null : this.bays,
       o.change === false ? null : this.change,
     );
+    // A first guess, so that a phone does not see the wide board for a moment.
+    this.root.classList.toggle('tall', typeof innerWidth === 'number' && innerWidth < 960);
     // A station grows when its words need another line, and the pipes have to follow.
     this.ro = new ResizeObserver(() => this.layout());
     this.ro.observe(this.root);
@@ -367,7 +369,8 @@ export class Board {
     put(E.users.read, `${n0(f.rps)}/s`);
     put(E.users.note, f.good > 0.995 ? 'all served' : `${pc(f.browse)} can look, ${pc(f.buy)} can buy`);
     state('users', 1 - f.good);
-    const cert = f.edge.cert;
+    // During an incident the board does not say it for you: somebody has to look at the certificate.
+    const cert = this.o.unseen?.() ? 90 : f.edge.cert;
     put(E.edge.read, f.edge.shed ? `-${Math.round(f.edge.shed)}%` : '');
     put(
       E.edge.note,

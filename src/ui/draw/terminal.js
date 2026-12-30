@@ -34,10 +34,8 @@ export class Terminal {
       h('label', { for: this.in.id }, this.ps),
       this.in,
     );
-    this.chips = h(
-      'div.chips',
-      (o.chips || []).map((c) => h('button', { type: 'button', onclick: () => this.run(c) }, c)),
-    );
+    this.chips = h('div.chips');
+    this.offer(o.chips || []);
     this.root = h('div.term', this.out, this.form, o.chips ? this.chips : null);
     this.in.addEventListener('keydown', (e) => this.key(e));
     this.root.addEventListener('click', (e) => {
@@ -45,6 +43,9 @@ export class Terminal {
         this.in.focus({ preventScroll: true });
     });
     if (o.hello) this.print(o.hello, 'dim');
+  }
+  offer(list) {
+    this.chips.replaceChildren(...list.map((c) => h('button', { type: 'button', onclick: () => this.run(c) }, c)));
   }
   key(e) {
     if (e.key === 'Tab' && !e.shiftKey && this.in.value.trim()) {
@@ -84,11 +85,14 @@ export class Terminal {
       return;
     }
     this.print(`${this.ps.textContent} ${l}`, 'cmd');
+    const was = this.sh.host;
     const r = exec(this.o.world(), l, this.sh);
     this.o.typed?.(l);
     if (r.out) this.print(r.out, r.bad ? 'err' : null);
     if (r.acts.length) this.o.act(r.acts, l);
     this.out.scrollTop = this.out.scrollHeight;
+    // On another computer other commands are useful.
+    if (this.sh.host !== was) this.offer(this.sh.host ? ['df -h', 'top', 'dmesg', 'free', 'exit'] : this.o.chips || []);
     this.ps.textContent = this.sh.host ? `${this.sh.host.replace('ip-', '')} $` : 'on-call $';
   }
 }

@@ -203,3 +203,27 @@ test('a trace adds up, in health and in trouble', () => {
         for (const p of s) assert.ok(p.start + p.dur <= s[0].dur + 1e-6 || p.depth === 0, `${kind} ${p.name}`);
       }
 });
+
+test('words that every object knows are not kinds, keys or metrics', () => {
+  for (const line of ['kubectl get constructor', 'query constructor', 'edit web constructor=1'])
+    assert.ok(x(line).bad, line);
+  assert.ok(x('kubectl scale deploy/web --replicas=1e9').bad);
+  assert.ok(x('kubectl rollout undo deploy/web').bad, 'there is nothing to go back to');
+});
+
+test('curl knows whose computer it is on, and whether you asked about the certificate', () => {
+  assert.match(x('curl localhost:8080').out, /refused/);
+  assert.match(x('kubectl exec deploy/web -- curl localhost:8080/ready').out, /200/);
+  const v = start({ setup: [{ do: 'patch', path: 'cert.expiresAt', val: 5 }] });
+  for (let i = 0; i < 20; i++) tick(v, {}, []);
+  assert.match(exec(v, 'curl https://www.nightjar.example').out, /expired/);
+  assert.match(exec(v, 'curl -k https://www.nightjar.example').out, /200/);
+  assert.match(exec(v, 'alerts').out, /CertificateExpiresSoon +14d ago/);
+});
+
+test('no order is paid for when the payment company does not answer', () => {
+  const v = start({ setup: [{ do: 'pay', down: true }] });
+  for (let i = 0; i < 60; i++) tick(v, {}, []);
+  assert.doesNotMatch(exec(v, 'trace buy').out, /status='paid'|SendMessage/);
+  assert.match(x('trace buy').out, /status='paid'/);
+});

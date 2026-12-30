@@ -193,7 +193,7 @@ export function PartCard({ part, close, run }: { part: string | null; close: () 
       }}
     >
       <div className="flex items-center justify-between gap-3">
-        <h3 className="type-heading outline-none" tabIndex={-1}>
+        <h3 className="type-heading" tabIndex={-1}>
           {p.name}
         </h3>
         <IconButton label="Close" icon={<X />} onClick={leave} tooltip={false} />

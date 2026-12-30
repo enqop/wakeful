@@ -100,7 +100,15 @@ function git(w, args) {
     const d = c.n ? diffOf(g.commits[c.n - 1], c) : [];
     return `commit ${c.sha}\nAuthor: ${c.author}\nDate:   ${clock(c.t)}\n\n    ${c.msg}\n\n${fmtDiff(d) || '(no configuration changes)'}`;
   }
-  if (sub === 'diff') return fmtDiff(diffOf(head, g.work)) || '(no changes)';
+  if (sub === 'diff') {
+    const named = args.filter((a) => !a.startsWith('-')).flatMap((a) => a.split('..'));
+    const [from = head, to = g.work] = named.map((a) => {
+      const c = revision(g, a);
+      if (!c) throw new Error(`fatal: ambiguous argument '${a}': unknown revision`);
+      return c;
+    });
+    return fmtDiff(diffOf(from, to)) || '(no changes)';
+  }
   if (sub === 'add') return '';
   if (sub === 'commit') {
     const msg = flagOf(args, '-m', '-am', '--message');
@@ -159,7 +167,11 @@ function edit(w, args) {
   for (const pair of args.join(' ').split(/\s+(?=[\w.]+=)/)) {
     const [k, ...r] = pair.split('=');
     const v = parseVal(r.join('='));
-    const key = infra ? (k in defaultInfra() ? k : null) : KEY_OF[k.toLowerCase()] || (k in LABEL ? k : null);
+    const key = infra
+      ? Object.hasOwn(defaultInfra(), k)
+        ? k
+        : null
+      : KEY_OF[k.toLowerCase()] || (Object.hasOwn(LABEL, k) ? k : null);
     if (!key) throw new Error(`No key "${k}" in ${file}. See: cat ${file}`);
     const now = infra ? w.git.work.infra[key] : w.git.work.apps[file.split('/')[1]][key];
     if (typeof now !== typeof v) throw new Error(`${k} is a ${typeof now}, for example ${now}`);
@@ -474,6 +486,7 @@ function psql(w, args) {
 }
 
 const METRICS = {
+  __proto__: null,
   request_rate: ['requests per second arriving', (w, a, s) => avg(w, `${a}.arr`, s)],
   goodput: ['requests per second answered', (w, a, s) => avg(w, `${a}.done`, s)],
   error_ratio: ['share of requests that fail', (w, a, s) => avg(w, `${a}.fail`, s)],
@@ -492,7 +505,10 @@ function promtool(w, args) {
   if (!q)
     return `Metrics, as service:<name>:<window>. Example:\n  query 'service:error_ratio:5m{service="checkout"}'\n\n${table(['NAME', 'MEANING'], [...Object.entries(METRICS).map(([k, v]) => [k, v[0]]), ['slo:burn_rate', '1 = spending the error budget exactly on schedule'], ['slo:good_ratio', 'share of visitor requests that are good']])}`;
   const m = q.match(/^(?:service:)?([a-z_0-9]+|slo:[a-z_]+)(?::(\d+)(s|m|h))?(?:\{(.*)\})?$/);
-  if (!m) throw new Error(`parse error: this Prometheus understands service:<metric>:<window>{service="…"}`);
+  if (!m)
+    throw new Error(
+      `parse error: this small Prometheus reads one metric at a time, not whole expressions.\nFor example:  query 'service:error_ratio:5m{service="checkout"}'   or   query slo:burn_rate:1h\nType query on its own for the list.`,
+    );
   const secs = m[2] ? parseInt(m[2], 10) * { s: 1, m: 60, h: 3600 }[m[3]] : 60;
   if (m[1] === 'slo:burn_rate') return `{} => ${burn(w, secs).toFixed(2)}`;
   if (m[1] === 'slo:good_ratio') return `{} => ${avg(w, 'good', secs).toFixed(5)}`;
@@ -557,10 +573,12 @@ export function trace(w, kind = 'browse', slow = false) {
     if (F.checkout.wait > 5) at = add(3, 'checkout', 'wait for a free worker', at, F.checkout.wait);
     const d = w.edges['checkout>db'];
     const [d1, er] = cap(d, d.dist);
+    let paid = true;
     at = add(3, 'db', 'INSERT INTO orders …', at, d1, er);
     if (!er && !w.flags.payLater) {
       const k = w.edges['checkout>pay'];
       const [k1, e2] = cap(k, F.pay);
+      paid = !e2;
       for (let i = 0; i < (e2 ? T.checkout.retries + 1 : 1); i++)
         at = add(
           3,
@@ -571,7 +589,8 @@ export function trace(w, kind = 'browse', slow = false) {
           e2,
         );
     }
-    if (!er) {
+    // No money, no ticket: without an answer from the payment company it stops here.
+    if (!er && paid) {
       at = add(3, 'db', "UPDATE orders SET status='paid'", at, d1);
       at = add(3, 'queue', 'SendMessage emails', at, 8);
     }
@@ -684,9 +703,17 @@ function onHost(w, host, line) {
   throw new Error(`${c}: on a node you can use df, du, free, top, ps, uptime, dmesg, journalctl, ss, rm, exit`);
 }
 
-function network(w, c, args) {
+function network(w, c, args, inPod) {
   const host = args.find((a) => !a.startsWith('-') && !a.startsWith('+') && a.length > 3) || '';
   if (c === 'dig') {
+    const only = args.includes('+short');
+    const kind = args.find((a) => /^(ns|mx|txt|aaaa|cname)$/i.test(a))?.toUpperCase();
+    if (/nightjar\.example/.test(host) && kind)
+      return kind === 'NS'
+        ? 'nightjar.example.  172800  IN  NS  ns-412.awsdns-51.com.\nnightjar.example.  172800  IN  NS  ns-1180.awsdns-19.org.'
+        : `;; no ${kind} records for ${host}`;
+    if (/nightjar\.example/.test(host) && only) return '203.0.113.24';
+    if (/rds|db/.test(host) && only) return DB_IP;
     if (/nightjar\.example/.test(host))
       return `;; ANSWER SECTION:\nwww.nightjar.example.  ${w.dns.ttl}  IN  A  203.0.113.24\n;; Query time: 2 msec`;
     if (/rds|db/.test(host)) return `;; ANSWER SECTION:\n${DB_HOST}.  5  IN  A  ${DB_IP}\n;; Query time: 1 msec`;
@@ -708,12 +735,21 @@ function network(w, c, args) {
     return `subject=CN = www.nightjar.example\nissuer=C = US, O = Let's Encrypt, CN = E7\nnotAfter=${left > 0 ? `in ${age(left)}` : `${age(-left)} ago`}\nVerify return code: ${left > 0 ? '0 (ok)' : '10 (certificate has expired)'}`;
   }
   if (c === 'curl') {
+    if (/^(https?:\/\/)?(localhost|127\.0\.0\.1)/.test(host)) {
+      if (inPod) return 'HTTP/1.1 200 OK\n\nok';
+      const port = host.match(/:(\d+)/)?.[1] ?? '80';
+      throw new Error(
+        `curl: (7) Failed to connect to localhost port ${port}: Connection refused\n(localhost is your own laptop. Nightjar runs elsewhere: curl https://www.nightjar.example)`,
+      );
+    }
     if (/payments/.test(host)) {
       const P = w.pay;
       if (P.down) throw new Error('curl: (7) Failed to connect to api.payments.example port 443: Connection refused');
       return `HTTP/2 ${P.over ? '429' : '200'}${P.over ? `\nretry-after: 10\nx-ratelimit-limit: ${P.limit} per second (rejected requests count)` : ''}\ntime_total: ${((P.p50 * P.slow) / 1000).toFixed(3)}s`;
     }
-    if (w.t >= w.cert.expiresAt) throw new Error('curl: (60) SSL certificate problem: certificate has expired');
+    const blind = args.some((a) => a === '--insecure' || /^-[a-zA-Z]*k/.test(a));
+    if (w.t >= w.cert.expiresAt && !blind)
+      throw new Error('curl: (60) SSL certificate problem: certificate has expired');
     let rule = '';
     if (w.gw) {
       const m = args.indexOf('-X');
@@ -726,7 +762,8 @@ function network(w, c, args) {
     }
     const buy = /order|checkout/.test(host);
     const ok = buy ? w.user.buy : w.user.browse;
-    const bad = noise(w.seed, 'curl', w.t) > ok;
+    // Without the check of the certificate, the request reaches servers that are fine.
+    const bad = noise(w.seed, 'curl', w.t) > (blind && w.t >= w.cert.expiresAt ? 1 : ok);
     return `HTTP/2 ${bad ? (w.flow.web.n ? 500 : 503) : 200}\nserver: CloudFront\ntime_namelookup: 0.002s  time_connect: 0.011s  time_appconnect: 0.024s  time_total: ${((bad ? w.user.p99 : w.user.p50) / 1000 + 0.02).toFixed(3)}s${rule}`;
   }
   return '';
@@ -803,7 +840,7 @@ function one(w, line, sh) {
       return HELP;
     case 'kubectl': {
       const r = kubectl(w, args);
-      return r?.shell !== undefined ? one(w, r.shell, {}) : r;
+      return r?.shell !== undefined ? one(w, r.shell, { pod: true }) : r;
     }
     case 'argocd':
       return argocd(w, args);
@@ -846,7 +883,12 @@ function one(w, line, sh) {
             ['ALERT', 'SINCE', 'WHO', 'SUMMARY'],
             a
               .sort((x, y) => x.firing - y.firing)
-              .map((x) => [x.name, clock(x.firing), x.page ? 'pages you' : 'ticket', x.say]),
+              .map((x) => [
+                x.name,
+                w.t - x.firing > 43200 ? `${age(w.t - x.firing)} ago` : clock(x.firing),
+                x.page ? 'pages you' : 'ticket',
+                x.say,
+              ]),
           )
         : `No alerts firing. ${RULES.length} rules loaded.`;
     }
@@ -900,7 +942,7 @@ function one(w, line, sh) {
     case 'curl':
     case 'nc':
     case 'openssl':
-      return network(w, c, args);
+      return network(w, c, args, sh.pod);
     case 'ssh': {
       const n = w.nodes.find((x) => args[0] && x.name.startsWith(args[0].split('@').at(-1)));
       if (!n) throw new Error(`Which node? ${w.nodes.map((x) => x.name).join('  ')}`);
@@ -909,6 +951,8 @@ function one(w, line, sh) {
       sh.host = n.name;
       return `Amazon Linux 2023 on ${NODE.type}, us-east-1${n.az}\nType exit to come back.`;
     }
+    case 'echo':
+      return args.join(' ');
     case 'whoami':
       return 'on-call';
     case 'date':
@@ -928,8 +972,9 @@ function one(w, line, sh) {
   }
 }
 
-function pipe(text, seg) {
+function pipe(w, text, seg) {
   const [c, ...a] = seg.trim().split(/\s+/);
+  if (c === 'openssl') return a[0] === 'x509' ? text : network(w, c, a);
   const L = text.split('\n');
   if (c === 'grep') {
     const inv = has(a, '-v');
@@ -972,7 +1017,7 @@ export function exec(w, line, sh = {}) {
       const segs = part.split(/\s\|\s/);
       const r = one(w, segs[0], sh);
       let out = typeof r === 'string' ? r : r.out;
-      for (const s of segs.slice(1)) out = pipe(out, s);
+      for (const s of segs.slice(1)) out = pipe(w, out, s);
       if (r.acts) acts.push(...r.acts);
       if (r.acts && text.includes('&&'))
         return { out: `${out}\n(one change at a time here: run the rest as its own command)`, acts };

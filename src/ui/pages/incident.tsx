@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   amount,
   causeName,
+  dark,
   damage,
   draft,
   healthy,
@@ -219,7 +220,10 @@ function Room({ inc, s, end }: { inc: Incident; s: Shift; end: (closed: boolean)
   const [speed, setSpeed] = useState<number>(1);
   const [third, setThird] = useState('8');
   const [over, setOver] = useState(false);
-  const { board } = useBoard({ onpick: (k) => pick((was) => (was === k ? null : k)) });
+  const { board } = useBoard({
+    onpick: (k) => pick((was) => (was === k ? null : k)),
+    unseen: () => !s.typed.some(([, line]) => /curl|openssl|cert|cmctl/.test(line)),
+  });
   const [term] = useState(
     () =>
       new Terminal({
@@ -515,6 +519,7 @@ function lookBack(inc: Incident, s: Shift, closed: boolean) {
     effects: moves.map((m) => judge(inc, live.log, m, you, paged, T) as [string, string]),
     lost,
     you,
+    shut: dark(w, 'buy', paged, T) as number,
     nothing: lost(none),
     base,
     verdict,
@@ -586,6 +591,9 @@ function Debrief({ inc, s, closed }: { inc: Incident; s: Shift; closed: boolean 
                 ? 'The emails are going out again.'
                 : `Between the page and now, visitors lost the equivalent of ${unit(you)} of complete outage. Doing nothing would have cost ${unit(B.nothing)}.`}
           </Lead>
+          {!inc.metric && B.shut > 20 && (
+            <p className="text">For {mmss(B.shut)} of that time, hardly anybody could buy a ticket.</p>
+          )}
           <p className="text">
             {!H
               ? 'You did not write down what you thought it was. Next time, do it before the first command that changes anything. It is the only way to find out how good your instinct is.'
