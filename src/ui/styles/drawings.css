@@ -105,8 +105,8 @@
     min-height: 38px;
     padding: 3px 4px;
     font: 500 condensed 14px/1.05 var(--font-display);
-    background: light-dark(#a9bfae, #2a4238);
-    color: light-dark(#2c443a, #9db5a8);
+    background: light-dark(#a9bfae, #26292a);
+    color: light-dark(#2c443a, #a6acaa);
     border-radius: 2px;
   }
   .alarms [data-on] {
@@ -364,7 +364,7 @@
           transparent 1px 10%
         )
         0 100% / 100% 5px no-repeat,
-      light-dark(#fff, #1a2d25);
+      light-dark(#fff, #1b1e1e);
   }
   .s-redis .meter {
     background:
@@ -375,7 +375,7 @@
           transparent 1px 10%
         )
         0 100% / 100% 5px no-repeat,
-      light-dark(#fff, #1a2d25);
+      light-dark(#fff, #1b1e1e);
   }
   .meter i {
     position: absolute;
@@ -496,7 +496,7 @@
     place-items: center;
     border-radius: 3px;
     font: 600 condensed 14px/1 var(--font-display);
-    color: light-dark(#fff, #0d1a15);
+    color: light-dark(#fff, #0b0c0c);
     background: var(--c);
     border: 1.5px solid var(--c);
     padding-bottom: 1px;
@@ -931,10 +931,10 @@
 
   /* --- terminal ---------------------------------------------------------------------------- */
   .term {
-    background: #0b1511;
-    color: #d5e6da;
+    background: #060707;
+    color: #dfe3e1;
     border-radius: 6px;
-    border: 1.5px solid #35524a;
+    border: 1.5px solid #303534;
     display: flex;
     flex-direction: column;
     font: 14px/1.5 var(--font-code);
@@ -965,7 +965,7 @@
     color: #ff9a80;
   }
   .tout .dim {
-    color: #8ea89a;
+    color: #969c9a;
     white-space: pre-wrap;
     width: auto;
   }
@@ -973,7 +973,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    border-top: 1px solid #35524a;
+    border-top: 1px solid #303534;
     padding: 0 14px;
   }
   .ps {
@@ -1003,16 +1003,16 @@
   }
   .chips button {
     flex: none;
-    background: #1b2e26;
-    border: 1px solid #45665a;
+    background: #191c1b;
+    border: 1px solid #3c4240;
     border-radius: 4px;
-    color: #d5e6da;
+    color: #dfe3e1;
     min-height: 40px;
     padding: 4px 11px;
     font: 13px var(--font-code);
   }
   .chips button:hover {
-    background: #28433a;
+    background: #282c2b;
   }
   /* --- station card -------------------------------------------------------------------------- */
 
@@ -1027,8 +1027,8 @@
     color: #18210d;
     border-radius: 6px;
     text-decoration: none;
-    border: 6px solid #0a1210;
-    box-shadow: 0 0 0 1.5px #4a6759;
+    border: 6px solid #060707;
+    box-shadow: 0 0 0 1.5px #434947;
   }
   .pg:hover {
     background: #cbdaaf;
@@ -1120,8 +1120,8 @@
     min-height: calc(100vh - 130px);
   }
   .phone {
-    background: #0a1210;
-    border: 2px solid #35524a;
+    background: #060707;
+    border: 2px solid #303534;
     border-radius: 22px;
     padding: 22px 20px 26px;
     box-shadow: 0 14px 0 #00000040;
@@ -1161,7 +1161,7 @@
     width: 52px;
     height: 18px;
     border-radius: 9px;
-    background: #23382f;
+    background: #212524;
   }
   .room {
     background: var(--background);
@@ -1342,7 +1342,7 @@
   }
   .env {
     position: relative;
-    background: light-dark(#fbf8ea, #34463b);
+    background: light-dark(#fbf8ea, #38352a);
     border: 1.5px solid var(--border);
     border-radius: 5px;
     padding: 26px 26px 22px;
@@ -1451,7 +1451,7 @@
     fill: var(--k1);
   }
   .ptn {
-    fill: light-dark(#fff, #0b1511);
+    fill: light-dark(#fff, #060707);
     font: 600 condensed 13px var(--font-display);
   }
   @media (max-width: 1240px) {
@@ -1668,7 +1668,7 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    border: 2px solid #6c8a7b;
+    border: 2px solid #707775;
     background: #3fc07f;
   }
   .four [data-s='crash'] {
@@ -1932,7 +1932,7 @@
     padding: 2px 8px;
     border-radius: 4px;
     background: var(--pipe);
-    color: light-dark(#fff, #0b1612);
+    color: light-dark(#fff, #0b0c0c);
     font-size: 13.5px;
     line-height: 1.25;
     font-weight: 500;

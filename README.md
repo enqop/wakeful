@@ -1,7 +1,4 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/home-dark.png">
-  <img alt="Wakeful: a control-room wall showing visitors flowing through an edge, a load balancer, web, catalog, checkout, a cache, a database and a queue, with red buttons to break things" src="docs/img/home-light.png">
-</picture>
+![Wakeful: a control-room wall showing visitors flowing through an edge, a load balancer, web, catalog, checkout, a cache, a database and a queue, with red buttons to break things](docs/img/home.png)
 
 # Wakeful
 

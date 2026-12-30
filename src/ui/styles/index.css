@@ -8,20 +8,20 @@
 :root {
   /* What the drawings need beyond the theme. */
   --pipe: light-dark(#17607f, #3f9cc0);
-  --dry: light-dark(#86a294, #3d574c);
-  --dot: light-dark(#e9f6ff, #0f1f19);
-  --paper: light-dark(#fffef9, #1c2e27);
-  --paperink: light-dark(#12231d, #e6f0e8);
-  --grid: light-dark(#cfe0e4, #2c463c);
-  --pencil: light-dark(#5b605d, #b9c4bd);
+  --dry: light-dark(#86a294, #454c4a);
+  --dot: light-dark(#e9f6ff, #0b0c0c);
+  --paper: light-dark(#fffef9, #131515);
+  --paperink: light-dark(#12231d, #e9eceb);
+  --grid: light-dark(#cfe0e4, #282c2c);
+  --pencil: light-dark(#5b605d, #b9bdbb);
   --k1: light-dark(#1f56a8, #5f94e0);
   --k2: light-dark(#b8860b, #c18f1f);
   --k3: light-dark(#7a3b86, #b070c0);
   --a-web: light-dark(#17607f, #4fa9cc);
   --a-catalog: light-dark(#7a3b86, #c08bd0);
   --a-checkout: light-dark(#8a5a12, #d3a255);
-  --a-worker: light-dark(#4c5a54, #9fb2a8);
-  --screen: #0b1511;
+  --a-worker: light-dark(#4c5a54, #a3aba8);
+  --screen: #060707;
   --lcd: #b7c79a;
   --lcdink: #18210d;
 }

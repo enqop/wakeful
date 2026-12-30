@@ -3,23 +3,22 @@
 
 @supports (color: light-dark(white, black)) {
   [data-theme='mimic'] {
-    /* This theme in one word. The studio and `enqop-livery theme` open it */
-    --recipe: 'mimic.sf6c026.b0d5c4d.t50.y5.n12.c60.mhard.eink.hfilled.vgrid.r30.oloud.xspecial-gothic.a60.q20';
+    /* Made with `enqop-livery theme`. The dark side was made a near-black by hand afterwards. */
 
     /* Colour: light-dark(light, dark) */
-    --background: light-dark(oklch(0.876 0.028 175.8), oklch(0.232 0.035 175.8));
-    --foreground: light-dark(oklch(0.19 0.038 175.8), oklch(0.951 0.011 175.8));
-    --card: light-dark(oklch(0.977 0.009 175.8), oklch(0.285 0.038 175.8));
-    --popover: light-dark(oklch(0.977 0.009 175.8), oklch(0.317 0.038 175.8));
-    --muted: light-dark(oklch(0.932 0.017 175.8), oklch(0.343 0.038 175.8));
-    --muted-foreground: light-dark(oklch(0.4 0.028 175.8), oklch(0.76 0.025 175.8));
-    --border: light-dark(oklch(0.19 0.038 175.8), oklch(0.12 0.025 175.8));
-    --separator: light-dark(oklch(0.19 0.038 175.8 / 0.142), oklch(0.951 0.011 175.8 / 0.119));
-    --edge: light-dark(oklch(0.19 0.038 175.8), oklch(0.12 0.025 175.8));
-    --input: light-dark(oklch(0.19 0.038 175.8), oklch(0.64 0.03 175.8));
-    --primary: light-dark(oklch(0.19 0.038 175.8), oklch(0.951 0.011 175.8));
-    --primary-foreground: light-dark(oklch(0.995 0.002 175.8), oklch(0.232 0.035 175.8));
-    --secondary: light-dark(oklch(0.859 0.034 175.8), oklch(0.385 0.042 175.8));
+    --background: light-dark(oklch(0.876 0.028 175.8), oklch(0.145 0.003 175.8));
+    --foreground: light-dark(oklch(0.19 0.038 175.8), oklch(0.955 0.004 175.8));
+    --card: light-dark(oklch(0.977 0.009 175.8), oklch(0.185 0.004 175.8));
+    --popover: light-dark(oklch(0.977 0.009 175.8), oklch(0.22 0.005 175.8));
+    --muted: light-dark(oklch(0.932 0.017 175.8), oklch(0.25 0.005 175.8));
+    --muted-foreground: light-dark(oklch(0.4 0.028 175.8), oklch(0.735 0.008 175.8));
+    --border: light-dark(oklch(0.19 0.038 175.8), oklch(0.315 0.006 175.8));
+    --separator: light-dark(oklch(0.19 0.038 175.8 / 0.142), oklch(1 0 0 / 0.11));
+    --edge: light-dark(oklch(0.19 0.038 175.8), oklch(0.315 0.006 175.8));
+    --input: light-dark(oklch(0.19 0.038 175.8), oklch(0.52 0.01 175.8));
+    --primary: light-dark(oklch(0.19 0.038 175.8), oklch(0.955 0.004 175.8));
+    --primary-foreground: light-dark(oklch(0.995 0.002 175.8), oklch(0.145 0.003 175.8));
+    --secondary: light-dark(oklch(0.859 0.034 175.8), oklch(0.28 0.006 175.8));
     --signal: oklch(0.834 0.163 86.9);
     --signal-foreground: oklch(0.17 0.035 175.8);
     --destructive: light-dark(oklch(0.55 0.21 26), oklch(0.62 0.21 25));
@@ -36,8 +35,8 @@
     /* The hold */
     --hold: oklch(0.834 0.163 86.9);
     --hold-foreground: oklch(0.17 0.035 175.8);
-    --hold-soft: light-dark(oklch(0.943 0.04 97), oklch(0.373 0.042 137.4));
-    --hold-stem: light-dark(oklch(0.19 0.038 175.8), oklch(0.951 0.011 175.8));
+    --hold-soft: light-dark(oklch(0.943 0.04 97), oklch(0.29 0.04 92));
+    --hold-stem: light-dark(oklch(0.19 0.038 175.8), oklch(0.955 0.004 175.8));
     --hold-stem-width: 4px;
     --hold-stem-height: 100%;
     --hold-radius: 0px;
@@ -49,18 +48,11 @@
     --depth-overlay: 0 6px 0 light-dark(oklch(0.19 0.038 175.8 / 0.4), oklch(0 0 0 / 0.6));
     --press-shift: 3px;
     --canvas:
-      linear-gradient(
-        light-dark(oklch(0.19 0.038 175.8 / 0.085), oklch(0.951 0.011 175.8 / 0.075)) 1px,
-        transparent 1px
-      ),
-      linear-gradient(
-        90deg,
-        light-dark(oklch(0.19 0.038 175.8 / 0.085), oklch(0.951 0.011 175.8 / 0.075)) 1px,
-        transparent 1px
-      );
+      linear-gradient(light-dark(oklch(0.19 0.038 175.8 / 0.085), oklch(1 0 0 / 0.045)) 1px, transparent 1px),
+      linear-gradient(90deg, light-dark(oklch(0.19 0.038 175.8 / 0.085), oklch(1 0 0 / 0.045)) 1px, transparent 1px);
     --canvas-size: 26px 26px;
-    --card-header: oklch(0.2 0.035 175.8);
-    --card-header-foreground: oklch(0.951 0.011 175.8);
+    --card-header: light-dark(oklch(0.2 0.035 175.8), oklch(0.25 0.006 175.8));
+    --card-header-foreground: oklch(0.955 0.004 175.8);
     --card-header-scheme: dark;
     --card-header-pad: 0.625rem;
 
