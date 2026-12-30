@@ -29,8 +29,9 @@ src/content   the path and its lessons, experiments, incidents, and the logic ar
 src/ui        the site, in React
   pages       one file per page
   kit         what several pages share. design.ts is the only door to the design system
+  components  Livery's components, copied in with shadcn. Do not edit them here, an update would undo it
   draw        the live board, the charts, the pictures and the terminal. Plain DOM, no React
-  styles      the theme and the drawings
+  styles      the page and the drawings
 src/cli       the command line
 shop          the small real shop whose files the lessons are about
 labs          the same ideas with real processes
@@ -45,7 +46,7 @@ Three rules hold it together:
 
 ## Changing how it looks
 
-Buttons, switches, tabs, tables and everything else that is not a drawing come from [Livery](https://github.com/enqop/livery). Look there first (`npx enqop-livery docs`), use its colours by name, and write your own CSS last. The theme is Livery's own Onyx, unchanged. Only the drawings are ours, and they take every colour from the theme too: `src/ui/styles/index.css` lists which one is used for what. Try a change at 390 pixels and with the keyboard, in light and in dark.
+Buttons, switches, tabs, tables and everything else that is not a drawing come from [Livery](https://github.com/enqop/livery), a design system you copy instead of install. Look there first, use its colours by name, and write your own CSS last. `npx shadcn@latest add enqop/livery/dialog` copies one more component into `src/ui/components`; give it a line in `src/ui/kit/design.ts`. The same command with `--diff` shows what is new in one you have, and with `--overwrite` takes it. `npm run design` checks the rules. The theme is Livery's own Onyx, unchanged. Only the drawings are ours, and they take every colour from the theme too: `src/ui/styles/index.css` lists which one is used for what. Try a change at 390 pixels and with the keyboard, in light and in dark.
 
 ## Adding or changing a lesson
 

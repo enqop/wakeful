@@ -1,0 +1,128 @@
+/* enqop: White shapes that float, green ink, emerald and a touch of orange. For products people touch.
+ * Made by `bun run themes` from src/theme/recipe.ts. Change it there. */
+@import "@fontsource-variable/mona-sans/wdth.css";
+@import "@fontsource-variable/commit-mono/index.css";
+
+@layer theme {
+  @supports (color: light-dark(white, black)) {
+    :root:not([data-theme]),
+    [data-theme="enqop"] {
+      /* This theme in one word. The studio and the `theme` command open it */
+      --recipe: "enqop.s0e855c.p162b24.jee7c4b.b1f7a5c.t20.n62.msoft.l65.g50.enone.vlight.r100.osolid.w680.u100.a62.d62.q86";
+
+      /* Colour: light-dark(light, dark) */
+      --background: light-dark(oklch(0.974 0.003 166.2), oklch(0.157 0.01 166.2));
+      --foreground: light-dark(oklch(0.205 0.02 166.2), oklch(0.943 0.004 166.2));
+      --card: light-dark(oklch(1 0 0), oklch(0.204 0.011 166.2));
+      --popover: light-dark(oklch(1 0 0 / 0.87), oklch(0.236 0.011 166.2 / 0.85));
+      --muted: light-dark(oklch(0.955 0.004 166.2), oklch(0.262 0.011 166.2));
+      --muted-foreground: light-dark(oklch(0.475 0.011 166.2), oklch(0.675 0.01 166.2));
+      --border: light-dark(oklch(0.205 0.02 166.2 / 0.045), oklch(0.943 0.004 166.2 / 0.05));
+      --separator: light-dark(oklch(0.205 0.02 166.2 / 0.13), oklch(0.943 0.004 166.2 / 0.11));
+      --edge: light-dark(oklch(0.205 0.02 166.2 / 0.13), oklch(0.943 0.004 166.2 / 0.11));
+      --input: light-dark(oklch(0.625 0.01 166.2), oklch(0.545 0.01 166.2));
+      --primary: light-dark(oklch(0.269 0.03 170.6), oklch(0.943 0.004 166.2));
+      --primary-foreground: light-dark(oklch(0.995 0.001 166.2), oklch(0.157 0.01 166.2));
+      --secondary: light-dark(oklch(0.916 0.008 166.2), oklch(0.304 0.012 166.2));
+      --signal: light-dark(oklch(0.547 0.116 162.4), oklch(0.68 0.116 162.4));
+      --signal-foreground: light-dark(oklch(0.995 0.001 166.2), oklch(0.17 0.014 166.2));
+      --grip: light-dark(oklch(0.657 0.154 42.9), oklch(0.707 0.154 42.9));
+      --destructive: light-dark(oklch(0.55 0.21 26), oklch(0.62 0.21 25));
+      --destructive-foreground: light-dark(oklch(1 0 0), oklch(0.17 0.014 166.2));
+      --success: light-dark(oklch(0.55 0.129 158), oklch(0.78 0.128 158));
+      --warning: light-dark(oklch(0.74 0.155 68), oklch(0.78 0.147 68));
+      --info: light-dark(oklch(0.54 0.145 248), oklch(0.78 0.118 248));
+      --chart-1: light-dark(oklch(0.6 0.119 170), oklch(0.7 0.139 170));
+      --chart-2: light-dark(oklch(0.46 0.165 305), oklch(0.56 0.165 305));
+      --chart-3: light-dark(oklch(0.6 0.135 65), oklch(0.7 0.157 65));
+      --chart-4: light-dark(oklch(0.6 0.165 260), oklch(0.7 0.158 260));
+      --chart-5: light-dark(oklch(0.46 0.165 20), oklch(0.56 0.165 20));
+
+      /* The hold */
+      --hold: light-dark(oklch(0.269 0.03 170.6), oklch(0.943 0.004 166.2));
+      --hold-foreground: light-dark(oklch(0.995 0.001 166.2), oklch(0.157 0.01 166.2));
+      --hold-soft: light-dark(oklch(0.95 0.013 162.4), oklch(0.275 0.027 163.8));
+      --hold-edge: light-dark(oklch(0.547 0.116 162.4), oklch(0.68 0.116 162.4));
+      --gauge-height: 0.5rem;
+      --gauge-radius: 62.5rem;
+
+      /* Light and shadow */
+      --depth-control: 0 1px 2px light-dark(oklch(0.205 0.02 166.2 / 0.117), oklch(0 0 0 / 0.455));
+      --depth-fill:
+        0 1px 2px light-dark(oklch(0.205 0.02 166.2 / 0.156), oklch(0 0 0 / 0.455)),
+        0 6px 14px -6px light-dark(oklch(0.205 0.02 166.2 / 0.338), oklch(0 0 0 / 0.65));
+      --depth-surface:
+        0 1px 2px light-dark(oklch(0.205 0.02 166.2 / 0.046), oklch(0 0 0 / 0.325)),
+        0 10px 28px -10px light-dark(oklch(0.205 0.02 166.2 / 0.13), oklch(0 0 0 / 0.585));
+      --depth-overlay:
+        0 2px 6px light-dark(oklch(0.205 0.02 166.2 / 0.065), oklch(0 0 0 / 0.325)),
+        0 32px 72px -20px light-dark(oklch(0.205 0.02 166.2 / 0.364), oklch(0 0 0 / 0.9));
+      --press-scale: 0.956;
+      --frost: blur(15px) saturate(1.3);
+      --canvas:
+        radial-gradient(
+          80rem 34rem at 40% -14rem,
+          light-dark(oklch(1 0 0 / 0.95), oklch(0.955 0.016 162.4 / 0.075)),
+          transparent
+        ),
+        linear-gradient(
+          155deg,
+          transparent 30%,
+          light-dark(oklch(0.308 0.049 163.5 / 0.055), oklch(0 0 0 / 0))
+        );
+
+      /* Shape */
+      --control-radius: 62.5rem;
+      --surface-radius: 1.6rem;
+      --border-width: 1px;
+
+      /* Type */
+      --font-body: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
+      --font-display: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
+      --font-code: "Commit Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      --display-weight: 680;
+      --display-stretch: 100%;
+      --display-tracking: -0.036em;
+      --display-leading: 1.04;
+      --size-display: clamp(2.8952rem, 2.0051rem + 3.956vw, 5.17rem);
+      --size-title: clamp(2.0007rem, 1.7535rem + 1.099vw, 2.6325rem);
+      --size-heading: 1.4587rem;
+      --size-subheading: 1.1162rem;
+      --size-figure: 2.1675rem;
+
+      /* Room and motion */
+      --spacing: 0.2572rem;
+      --control-height: 2.375rem;
+      --ui-text: 0.875rem;
+      --duration-fast: 135ms;
+      --duration-base: 252ms;
+      --duration-slow: 467ms;
+      --ease-settle: linear(
+        0,
+        0.133,
+        0.388,
+        0.633,
+        0.818,
+        0.935,
+        0.998,
+        1.024,
+        1.029,
+        1.024,
+        1.017,
+        1.01,
+        1.005,
+        1.002,
+        1,
+        0.999,
+        0.999,
+        0.999,
+        1,
+        1,
+        1
+      );
+      --enter-shift: 1.29rem;
+      --enter-scale: 0.957;
+      --enter-gap: 58ms;
+    }
+  }
+}

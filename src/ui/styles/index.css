@@ -1,8 +1,8 @@
 /* Wakeful wears Livery's Onyx theme as it comes: no colour, font, corner or shadow of our
    own. What is here is the layout of a page, and names for the parts of the drawings. */
 @import 'tailwindcss';
-@import '@enqop/livery/styles.css';
-@import '@enqop/livery/themes/onyx.css';
+@import '../components/styles/index.css';
+@import '../components/styles/themes/onyx.css';
 @import './drawings.css';
 
 :root {

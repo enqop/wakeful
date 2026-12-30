@@ -2,3 +2,5 @@ dist/
 labs/front-door/measured.json
 *.md
 shop/
+src/ui/components/
+scripts/livery/

@@ -1,0 +1,113 @@
+/* The contract between components and themes.
+ *
+ * Components only ever read these variables. A theme is a block that sets some
+ * of them; whatever it leaves out falls back to the values here.
+ * Colour values use light-dark(light, dark), so one block covers both modes.
+ *
+ * The @supports around it is there for build tools. Without it, some of them rewrite light-dark()
+ * for older browsers, and then a dark section on a light page keeps its light colours.
+ */
+@layer theme {
+  @supports (color: light-dark(white, black)) {
+    :root,
+    [data-theme] {
+      /* ---- Derived colour. Computed from the theme's own colours. ---- */
+      --card-foreground: var(--foreground);
+      --popover: var(--card);
+      --popover-foreground: var(--foreground);
+      --secondary-foreground: var(--foreground);
+      --accent: color-mix(in oklab, var(--foreground) 7%, transparent);
+      --accent-foreground: var(--foreground);
+      --ring: var(--foreground);
+      --separator: var(--border);
+      --edge: color-mix(in oklab, var(--foreground) 16%, transparent);
+      --field: var(--card);
+      --grip: var(--hold-edge);
+      --link: var(--foreground);
+      --scrim: light-dark(oklch(0.2 0.03 300 / 0.45), oklch(0.05 0 0 / 0.7));
+
+      /* Text and wash for each tone. Mixing toward the foreground darkens the
+         tone in light mode and lightens it in dark mode. */
+      --signal-soft: light-dark(
+        color-mix(in oklab, var(--signal) 26%, var(--card)),
+        color-mix(in oklab, var(--signal) 17%, var(--card))
+      );
+      --success-soft: color-mix(in oklab, var(--success) 13%, var(--card));
+      --success-text: color-mix(in oklab, var(--success) 68%, var(--foreground));
+      --warning-soft: color-mix(in oklab, var(--warning) 18%, var(--card));
+      --warning-text: color-mix(in oklab, var(--warning) 42%, var(--foreground));
+      --info-soft: color-mix(in oklab, var(--info) 12%, var(--card));
+      --info-text: color-mix(in oklab, var(--info) 68%, var(--foreground));
+      --destructive-soft: color-mix(in oklab, var(--destructive) 11%, var(--card));
+      --destructive-text: color-mix(in oklab, var(--destructive) 70%, var(--foreground));
+
+      /* ---- The hold: how the current thing is marked. ---- */
+      --hold: var(--signal);
+      --hold-foreground: var(--signal-foreground);
+      --hold-soft: var(--signal-soft);
+      --hold-edge: var(--foreground);
+      --hold-radius: initial;
+
+      /* ---- The gauge: meters, progress and steps. ---- */
+      --gauge: var(--signal);
+      --gauge-tip: transparent;
+      --gauge-height: 0.625rem;
+      --gauge-radius: 62.5rem;
+
+      /* ---- Shape ---- */
+      --control-radius: 0.625rem;
+      --surface-radius: 1rem;
+      --corner: round;
+      --border-width: 1px;
+
+      /* ---- Depth ---- */
+      --depth-control: 0 0 #0000;
+      --depth-fill: 0 0 #0000;
+      --depth-surface: 0 0 #0000;
+      --depth-overlay: 0 1px 2px oklch(0.2 0.04 300 / 0.08), 0 12px 32px -8px oklch(0.2 0.04 300 / 0.22);
+      --sheen-surface: none;
+      --sheen-fill: none;
+      --frost: none;
+      --press-shift: 0px;
+      --press-scale: 1;
+
+      /* ---- Type ---- */
+      --font-body: ui-sans-serif, system-ui, sans-serif;
+      --font-display: var(--font-body);
+      --font-code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      --display-weight: 600;
+      --display-tracking: -0.02em;
+      --display-leading: 1.08;
+      --display-stretch: 100%;
+      --label-weight: 550;
+      --size-display: clamp(2.75rem, 1.9rem + 3.6vw, 4.75rem);
+      --size-title: clamp(1.875rem, 1.65rem + 1vw, 2.4375rem);
+      --size-heading: 1.40625rem;
+      --size-subheading: 1.09375rem;
+      --size-figure: 2.0625rem;
+      --ui-text: 0.875rem;
+
+      /* ---- Density. Every spacing utility is a multiple of this. ---- */
+      --spacing: 0.25rem;
+      --control-height: 2.25rem;
+
+      /* ---- Motion ---- */
+      --duration-fast: 110ms;
+      --duration-base: 190ms;
+      --duration-slow: 340ms;
+      --ease-move: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --ease-settle: var(--ease-move);
+      --enter-shift: 0.75rem;
+      --enter-scale: 1;
+      --enter-gap: 45ms;
+
+      /* ---- Texture ---- */
+      --canvas: none;
+      --canvas-size: auto;
+      --card-header: transparent;
+      --card-header-foreground: var(--card-foreground);
+      --card-header-scheme: initial;
+      --card-header-pad: 0px;
+    }
+  }
+}

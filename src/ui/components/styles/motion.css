@@ -1,0 +1,779 @@
+/* ---- Things that arrive ----
+   How far and how fast is up to the theme. With reduced motion nothing moves. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--enter-shift);
+    scale: var(--enter-scale, 1);
+  }
+}
+@utility enter {
+  animation: enter var(--duration-slow) var(--ease-settle) backwards;
+}
+/* The children arrive one after another. */
+@utility enter-list {
+  & > * {
+    animation: enter var(--duration-slow) var(--ease-settle) backwards;
+    animation-delay: calc(var(--enter-gap) * var(--turn, 9));
+  }
+  & > :nth-child(1) {
+    --turn: 0;
+  }
+  & > :nth-child(2) {
+    --turn: 1;
+  }
+  & > :nth-child(3) {
+    --turn: 2;
+  }
+  & > :nth-child(4) {
+    --turn: 3;
+  }
+  & > :nth-child(5) {
+    --turn: 4;
+  }
+  & > :nth-child(6) {
+    --turn: 5;
+  }
+  & > :nth-child(7) {
+    --turn: 6;
+  }
+  & > :nth-child(8) {
+    --turn: 7;
+  }
+  & > :nth-child(9) {
+    --turn: 8;
+  }
+}
+/* Arrives while it is scrolled into view. Browsers without scroll timelines just show it. */
+@utility reveal {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: enter linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry min(70%, 16rem);
+    }
+  }
+}
+
+/* ---- Moving from one view to the next: see `withTransition`. ---- */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-move);
+}
+
+/* ---- RollingNumber ---- */
+.roll {
+  display: inline-flex;
+  white-space: pre;
+  line-height: 1;
+}
+.roll-digit {
+  position: relative;
+  display: inline-block;
+  overflow-y: clip;
+  padding-block: 0.12em;
+  margin-block: -0.12em;
+  mask-image: linear-gradient(transparent, #000 0.16em, #000 calc(100% - 0.16em), transparent);
+  & > span {
+    visibility: hidden;
+  }
+  &::before {
+    content: "0\a 1\a 2\a 3\a 4\a 5\a 6\a 7\a 8\a 9";
+    position: absolute;
+    inset-inline: -0.25em;
+    /* More room between the digits than around them, so a neighbour never shows. */
+    top: -0.08em;
+    line-height: 1.4;
+    text-align: center;
+    translate: 0 calc(var(--digit) * -1lh);
+    transition: translate calc(var(--duration-slow) * 1.5) var(--ease-settle);
+  }
+  @starting-style {
+    &::before {
+      translate: 0 0;
+    }
+  }
+}
+
+/* ---- Dial ---- */
+@property --dial {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.dial {
+  /* The light end of the ring: the signal colour with a lot of light in it. */
+  --dial-light: oklch(from var(--signal) 0.93 calc(c * 0.9) h);
+  position: relative;
+  aspect-ratio: 1;
+  container-type: inline-size;
+  border-radius: 50%;
+  corner-shape: round;
+  transition: --dial calc(var(--duration-slow) * 1.5) var(--ease-settle);
+  &[data-held] {
+    transition-duration: 0ms;
+  }
+  @starting-style {
+    --dial: 0;
+  }
+  & > * {
+    position: absolute;
+  }
+}
+.dial-ticks {
+  inset: 2.5%;
+  color: color-mix(in oklab, var(--foreground) 22%, transparent);
+  &[data-passed] {
+    color: color-mix(in oklab, var(--signal) 72%, var(--foreground));
+    mask: conic-gradient(#000 calc(var(--dial) * 1turn + 0.5deg), transparent 0);
+  }
+}
+.dial-arc,
+.dial-track {
+  inset: 13%;
+  border-radius: 50%;
+  corner-shape: round;
+  --ring: radial-gradient(closest-side, transparent calc(82% - 0.5px), #000 82%);
+}
+.dial-track {
+  background: color-mix(in oklab, var(--foreground) 9%, transparent);
+  mask: var(--ring);
+}
+.dial-arc {
+  background: conic-gradient(
+    color-mix(in oklab, var(--signal) 45%, var(--dial-light)),
+    var(--signal) calc(var(--dial) * 0.55turn),
+    color-mix(in oklab, var(--signal) 72%, #001a10) calc(var(--dial) * 1turn),
+    transparent 0
+  );
+  mask: var(--ring);
+}
+/* The round ends. Each turns around the middle with the arc. */
+.dial-start,
+.dial-end {
+  inset: 13%;
+  border-radius: 50%;
+  corner-shape: round;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 4.5%;
+    width: 9%;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    border-radius: 50%;
+    corner-shape: round;
+    background: color-mix(in oklab, var(--signal) 45%, var(--dial-light));
+  }
+}
+.dial-end {
+  rotate: calc(var(--dial) * 1turn);
+  &::after {
+    width: 12%;
+    background: var(--dial-knob, white);
+    border: 1.6cqw solid color-mix(in oklab, var(--signal) 78%, #001a10);
+    box-shadow: 0 1px 4px oklch(0.2 0.02 160 / 0.35);
+  }
+}
+
+/* ---- LikeButton ---- */
+.burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  & > i {
+    position: absolute;
+    left: calc(50% - 0.125rem);
+    top: calc(50% - 0.1875rem);
+    width: 0.25rem;
+    height: 0.4375rem;
+    border-radius: 1px;
+    opacity: 0;
+    rotate: calc(var(--n) * 1turn / 14);
+    animation: burst calc(var(--duration-slow) * 1.7) cubic-bezier(0.1, 0.8, 0.3, 1);
+  }
+}
+@keyframes burst {
+  0% {
+    opacity: 1;
+    transform: translateY(-0.75rem) scale(0.4);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(calc(-2.5rem - var(--far) * 1.25rem)) rotate(160deg);
+  }
+}
+@keyframes beat {
+  30% {
+    scale: 0.7;
+  }
+  65% {
+    scale: 1.25;
+  }
+}
+
+/* ---- Lens ---- */
+.lens {
+  position: absolute;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 62.5rem;
+  corner-shape: round;
+  background: linear-gradient(150deg, oklch(1 0 0 / 0.2), oklch(1 0 0 / 0.04) 45%, oklch(1 0 0 / 0.12));
+  box-shadow:
+    inset 0 0 0 1px oklch(1 0 0 / 0.35),
+    inset 0 2px 5px oklch(1 0 0 / 0.75),
+    inset 0 -3px 9px oklch(1 0 0 / 0.28),
+    inset 5px 0 12px -6px oklch(1 0 0 / 0.5),
+    0 12px 28px -8px oklch(0.15 0.03 160 / 0.5);
+  transition:
+    scale var(--duration-base) var(--ease-settle),
+    left var(--duration-slow) var(--ease-settle),
+    top var(--duration-slow) var(--ease-settle);
+  &[data-held] {
+    cursor: grabbing;
+    scale: 1.06;
+    transition: scale var(--duration-base) var(--ease-settle);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .burst {
+    display: none;
+  }
+}
+
+/* ---- Folder ---- */
+.folder {
+  --tab: 1.125rem;
+  --bend: min(var(--surface-radius), 1.125rem);
+  --out: 0;
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1.16;
+  filter: drop-shadow(0 0 1px oklch(0.2 0.02 160 / 0.3)) drop-shadow(0 8px 12px oklch(0.2 0.02 160 / 0.16));
+  container-type: inline-size;
+  &:is([data-open], :focus-within) {
+    --out: 1;
+  }
+  @media (hover: hover) {
+    &:hover {
+      --out: 1;
+    }
+  }
+  & > :is(.folder-back, .folder-front) {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+  }
+}
+.folder-back {
+  height: 74%;
+  border-radius: var(--bend);
+  background: color-mix(in oklab, var(--foreground) 24%, var(--card));
+  box-shadow: var(--depth-surface);
+}
+.folder-paper {
+  position: absolute;
+  inset-inline: 7%;
+  bottom: 12%;
+  height: 60%;
+  overflow: clip;
+  border-radius: min(var(--bend), 0.625rem);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 1px 6px oklch(0.2 0.02 160 / 0.28);
+  transform-origin: 50% 120%;
+  /* In: a stack with thin edges. Out: a hand of cards. */
+  translate: calc(var(--out) * var(--side) * 15cqw)
+    calc((1 - var(--out)) * var(--deep) * -2.4cqw - var(--out) * (19cqw - var(--side) * var(--side) * 2.4cqw));
+  rotate: calc(var(--out) * var(--side) * 8deg);
+  scale: calc(1 - (1 - var(--out)) * var(--deep) * 0.035 - var(--out) * 0.14);
+  transition-property: translate, rotate, scale;
+  transition-duration: var(--duration-slow);
+  transition-timing-function: var(--ease-settle);
+  transition-delay: calc(var(--deep) * 18ms * var(--out));
+  & :is(img, svg, video) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  & > a {
+    outline-offset: -3px;
+  }
+}
+.folder-front {
+  z-index: 5;
+  height: 57%;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: var(--bend);
+  background: linear-gradient(oklch(1 0 0 / 0.12), transparent 60%)
+    color-mix(in oklab, var(--card) 86%, transparent);
+  color: var(--card-foreground);
+  backdrop-filter: blur(9px) saturate(1.5);
+  transform-origin: 50% 100%;
+  /* The front leans towards you a little when the papers come out. */
+  transform: perspective(60rem) rotateX(calc(var(--out) * -16deg));
+  transition: transform var(--duration-slow) var(--ease-settle);
+  @supports (clip-path: shape(from 0 0, line to 1px 1px)) {
+    clip-path: shape(
+      from 0 var(--bend),
+      curve to var(--bend) 0 with 0 0,
+      hline to calc(42% - 1.125rem),
+      curve to calc(42% + 1.125rem) var(--tab) with 42% 0 /
+      42% var(--tab),
+      hline to calc(100% - var(--bend)),
+      curve to 100% calc(var(--tab) + var(--bend)) with 100% var(--tab),
+      vline to calc(100% - var(--bend)),
+      curve to calc(100% - var(--bend)) 100% with 100% 100%,
+      hline to var(--bend),
+      curve to 0 calc(100% - var(--bend)) with 0 100%,
+      close
+    );
+  }
+}
+/* The whole front can be pressed. */
+.folder-press {
+  outline: none;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  &:focus-visible > :first-child {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+}
+
+/* ---- Carousel ---- */
+.carousel {
+  container-type: inline-size;
+}
+.carousel-stage {
+  --card: clamp(8.5rem, 32cqw, 19rem);
+  --lift: 1.12;
+  position: relative;
+  height: calc(var(--card) * var(--lift) + 2.5rem);
+  overflow: clip;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  .carousel[data-held] & {
+    cursor: grabbing;
+  }
+}
+.carousel-turn {
+  position: absolute;
+  inset: 0;
+}
+.carousel-card {
+  position: absolute;
+  left: calc(50% - var(--card) / 2);
+  top: 1rem;
+  width: var(--card);
+  height: calc(var(--card) * var(--lift));
+  overflow: clip;
+  border-radius: min(var(--surface-radius), 1.5rem);
+  background: var(--card-color, var(--muted));
+  box-shadow: 0 10px 24px -10px oklch(0.15 0.02 160 / 0.45);
+  transition-property: transform, opacity, filter;
+  transition-duration: calc(var(--duration-slow) * 1.25);
+  transition-timing-function: var(--ease-settle);
+  transform: translateX(calc(var(--card) * (var(--side) * 0.86 + (var(--from) - var(--side)) * 0.66)))
+    scale(calc(0.76 + var(--near) * 0.24));
+  filter: saturate(calc(0.65 + var(--near) * 0.35));
+  & > * {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+  .carousel[data-held] & {
+    transition-duration: 0ms;
+  }
+}
+.carousel-words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
+  margin-top: 0.75rem;
+}
+[data-layout="arc"] {
+  & > .carousel-stage {
+    --card: clamp(5rem, 17cqw, 10.5rem);
+    --hill: calc(var(--card) * 2.35);
+    height: calc(var(--card) * 3.1);
+  }
+  & .carousel-card {
+    top: calc(var(--card) * 0.22);
+    /* All cards turn around one point far below them. */
+    transform-origin: 50% calc(50% + var(--hill));
+    transform: rotate(calc(var(--from) * 27deg)) translateY(calc(var(--near) * var(--card) * -0.04));
+    scale: none;
+    filter: none;
+    & > * {
+      transform: none;
+    }
+  }
+  & > .carousel-words {
+    position: relative;
+    z-index: 30;
+    width: min(100%, 25rem);
+    margin: calc(clamp(5rem, 17cqw, 10.5rem) * -1.35) auto 0;
+  }
+}
+/* On a phone there is no room in the valley, so the words go below. */
+@container (width < 34rem) {
+  [data-layout="arc"] > .carousel-stage {
+    height: calc(var(--card) * 2.2);
+  }
+  [data-layout="arc"] > .carousel-words {
+    margin-top: 0.25rem;
+  }
+}
+[data-layout="ring"] {
+  & > .carousel-stage {
+    --card: clamp(6.5rem, 21cqw, 12rem);
+    --round: calc(var(--card) * var(--count) * 0.185);
+    --lift: 1.2;
+    height: calc(var(--card) * var(--lift) + 6rem);
+    perspective: calc(var(--card) * 6);
+  }
+  & .carousel-turn {
+    transform-style: preserve-3d;
+    transform: translateZ(calc(var(--round) * -1)) rotateX(-9deg)
+      rotateY(calc(var(--at) * -360deg / var(--count)));
+    transition: transform calc(var(--duration-slow) * 1.5) var(--ease-settle);
+  }
+  &[data-held] .carousel-turn {
+    transition-duration: 0ms;
+  }
+  & .carousel-card {
+    top: 3rem;
+    transform: rotateY(calc(var(--index) * 360deg / var(--count))) translateZ(var(--round));
+    filter: brightness(calc(0.62 + var(--front) * 0.38));
+  }
+}
+
+/* ---- Orb: a light that goes over the words ---- */
+@utility shimmer {
+  mask: linear-gradient(100deg, rgb(0 0 0 / 0.72) 40%, #000 50%, rgb(0 0 0 / 0.72) 60%) 0 0 / 300% 100%;
+  animation: shimmer 2.4s linear infinite;
+}
+@keyframes shimmer {
+  from {
+    mask-position: 100% 0;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+
+/* ---- Journey ---- */
+@property --way {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.journey {
+  position: relative;
+  aspect-ratio: 100 / 34;
+  margin: 1.25rem 0.875rem 0.5rem;
+  transition: --way calc(var(--duration-slow) * 1.5) var(--ease-settle);
+  &[data-held] {
+    transition-duration: 0ms;
+  }
+  @starting-style {
+    --way: 0;
+  }
+  & > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    stroke: color-mix(in oklab, var(--foreground) 24%, transparent);
+    stroke-width: 2.5px;
+    stroke-linecap: round;
+  }
+  & > .journey-done {
+    stroke: var(--signal);
+    clip-path: inset(-20% calc((1 - var(--way)) * 100%) -20% -5%);
+  }
+}
+.journey-now {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  left: calc(var(--way) * 100%);
+  /* The same curve as the line. */
+  top: calc(100% - 400% * var(--way) * (1 - var(--way)));
+  translate: -50% -50%;
+  rotate: atan(calc(-1.36 * (1 - 2 * var(--way))));
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--signal);
+  color: var(--signal-foreground);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--signal) 24%, transparent);
+  & > svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  &.journey-grip {
+    background: linear-gradient(oklch(1 0 0), oklch(0.93 0.004 160));
+    color: oklch(0.25 0.02 160);
+    box-shadow:
+      0 0 0 4px color-mix(in oklab, var(--signal) 24%, transparent),
+      0 3px 9px oklch(0.2 0.02 160 / 0.35);
+  }
+}
+
+/* ---- Receipt ---- */
+.receipt {
+  position: relative;
+}
+.receipt-slot {
+  position: relative;
+  z-index: 1;
+  height: 0.5rem;
+  border-radius: 62.5rem;
+  corner-shape: round;
+  background: color-mix(in oklab, var(--foreground) 88%, var(--background));
+}
+.receipt-out {
+  /* Cuts the paper at the slot and lets it fall out below. */
+  clip-path: inset(0 -6rem -40rem);
+  filter: drop-shadow(0 0 1px oklch(0.2 0.02 160 / 0.35)) drop-shadow(0 8px 14px oklch(0.2 0.02 160 / 0.18));
+  margin: -0.25rem 0.75rem 0;
+}
+.receipt-paper {
+  --tooth: 0.5rem;
+  padding: 1.5rem 1.25rem 1.75rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  mask:
+    linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--tooth)) no-repeat,
+    conic-gradient(from -45deg at bottom, #000 90deg, transparent 0) 50% 100% / calc(var(--tooth) * 2)
+    var(--tooth) repeat-x;
+  translate: 0 var(--pull);
+  transform-origin: 20% 0;
+  transition: translate var(--duration-base) var(--ease-settle);
+  animation: receipt-print calc(var(--duration-slow) * 3.6) steps(9, jump-end) backwards;
+  &[data-held] {
+    transition-duration: 0ms;
+  }
+  &[data-torn] {
+    animation: receipt-fall calc(var(--duration-slow) * 1.6) cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+  }
+}
+@keyframes receipt-print {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@keyframes receipt-fall {
+  25% {
+    transform: rotate(5deg);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(24rem) rotate(13deg);
+    opacity: 0;
+  }
+}
+
+/* ---- Glass ---- */
+.glass {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--surface-radius);
+  color: var(--foreground);
+  /* The edge catches the light at the top and at the bottom. */
+  box-shadow:
+    inset 0 0 0 1px oklch(1 0 0 / 0.2),
+    inset 0 1px 1px oklch(1 0 0 / 0.55),
+    inset 0 -1px 1px oklch(1 0 0 / 0.22),
+    0 22px 48px -18px oklch(0.12 0.02 200 / 0.6);
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  &::before {
+    backdrop-filter: blur(1px) brightness(1.06) saturate(1.2);
+  }
+  &[data-kind="frosted"]::before {
+    backdrop-filter: blur(14px) saturate(1.5);
+  }
+  &[data-kind="reeded"]::before {
+    --rib: 1.125rem;
+    backdrop-filter: blur(9px) saturate(1.35);
+    background: repeating-linear-gradient(
+      90deg,
+      oklch(0 0 0 / 0.26) 0 1px,
+      oklch(1 0 0 / 0.2) 2px,
+      oklch(1 0 0 / 0.02) calc(var(--rib) * 0.4),
+      oklch(0 0 0 / 0.1) calc(var(--rib) - 2px),
+      oklch(0 0 0 / 0.26) var(--rib)
+    );
+  }
+  &::after {
+    --ink: oklch(from var(--background) min(l, 0.2) c h);
+    background: color-mix(in oklab, var(--ink) 74%, transparent);
+    box-shadow: inherit;
+  }
+  &[data-ink="none"]::after {
+    background: none;
+  }
+  &[data-ink="start"]::after {
+    background: linear-gradient(90deg, var(--ink) 42%, transparent 76%);
+  }
+  &[data-ink="start"]:dir(rtl)::after {
+    background: linear-gradient(-90deg, var(--ink) 42%, transparent 76%);
+  }
+  &[data-ink="bottom"]::after {
+    background: linear-gradient(0deg, var(--ink) 42%, transparent 82%);
+  }
+}
+
+/* ---- Dial with a knob ---- */
+.dial-scale {
+  inset: 0;
+  --sweep: 0.75;
+  background: conic-gradient(
+    from -135deg,
+    var(--signal) calc(var(--dial) * 270deg + 1deg),
+    color-mix(in oklab, var(--foreground) 34%, transparent) 0
+  );
+  border-radius: 50%;
+  corner-shape: round;
+  mask:
+    repeating-conic-gradient(from -135.6deg, #000 0 1.2deg, transparent 0 5.4deg),
+    conic-gradient(from -136deg, #000 272deg, transparent 0),
+    radial-gradient(closest-side, transparent 88%, #000 88.5% 99%, transparent);
+  mask-composite: intersect;
+}
+.dial-body {
+  inset: 15%;
+  border-radius: 50%;
+  corner-shape: round;
+  /* A milled edge, then turned metal. */
+  background:
+    radial-gradient(closest-side, transparent 91%, oklch(0.2 0 0 / 0.28) 92%, transparent 93%),
+    radial-gradient(closest-side, var(--dial-metal, oklch(0.87 0.003 160)) 91%, transparent 91.5%),
+    repeating-conic-gradient(oklch(0.93 0 0) 0 1.5deg, oklch(0.6 0 0) 0 3deg);
+  box-shadow:
+    0 0 0 1px oklch(0.2 0.01 160 / 0.25),
+    0 3cqw 7cqw -1cqw oklch(0.15 0.02 160 / 0.5);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 5%;
+    border-radius: 50%;
+    corner-shape: round;
+    background: conic-gradient(
+      from 20deg,
+      oklch(1 0 0 / 0.75),
+      oklch(0.55 0 0 / 0.35) 12%,
+      oklch(1 0 0 / 0.65) 25%,
+      oklch(0.6 0 0 / 0.3) 40%,
+      oklch(1 0 0 / 0.75) 52%,
+      oklch(0.55 0 0 / 0.35) 64%,
+      oklch(1 0 0 / 0.6) 76%,
+      oklch(0.6 0 0 / 0.3) 90%,
+      oklch(1 0 0 / 0.75)
+    );
+  }
+}
+.dial-mark {
+  inset: 15%;
+  rotate: calc(var(--dial) * 270deg - 135deg);
+  &::after {
+    content: "";
+    position: absolute;
+    left: 48%;
+    top: 9%;
+    width: 4%;
+    height: 11%;
+    border-radius: 62.5rem;
+    background: var(--grip);
+    box-shadow: 0 0 0 0.4cqw oklch(0.2 0.01 160 / 0.35);
+  }
+}
+.dial-face {
+  inset: 32%;
+  border-radius: 50%;
+  corner-shape: round;
+  background: oklch(0.19 0.012 160);
+  box-shadow:
+    inset 0 1cqw 3cqw oklch(0 0 0 / 0.6),
+    0 0 0 1cqw oklch(0.72 0 0);
+  color: white;
+}
+
+/* ---- BlockChart ---- */
+@property --high {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.blocks-floor {
+  fill: color-mix(in oklab, var(--foreground) 5%, transparent);
+}
+.blocks-one {
+  --tone: color-mix(in oklab, var(--foreground) calc(14% + var(--share) * 52%), var(--card));
+  /* A wave that starts at the back. */
+  transition: --high calc(var(--duration-slow) * 1.4) var(--ease-settle) calc(var(--turn) * 16ms);
+  @starting-style {
+    --high: 0;
+  }
+  &[data-over] {
+    --tone: var(--destructive);
+  }
+  &[data-lit] {
+    --tone: var(--signal);
+  }
+  & > * {
+    transition:
+      fill var(--duration-fast),
+      opacity var(--duration-fast);
+  }
+  &[data-front] > * {
+    opacity: 0.22;
+  }
+}
+.blocks-top {
+  fill: var(--tone);
+  stroke: color-mix(in oklab, var(--foreground) 45%, var(--tone));
+  stroke-width: 0.5px;
+  stroke-linejoin: round;
+  transform: translateY(calc(var(--high) * -1px));
+}
+.blocks-left {
+  fill: color-mix(in oklab, var(--tone) 80%, black);
+  transform: translateY(calc(var(--foot) * 1px)) skewY(26.565deg) scaleY(var(--high));
+}
+.blocks-right {
+  fill: color-mix(in oklab, var(--tone) 60%, black);
+  transform: translateY(calc(var(--foot) * 1px)) skewY(-26.565deg) scaleY(var(--high));
+}

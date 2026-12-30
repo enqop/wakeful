@@ -1,0 +1,300 @@
+/* ---- Type. Each one is a complete style: family, size, weight, leading. ---- */
+@utility type-display {
+  font-family: var(--font-display);
+  font-size: var(--size-display);
+  font-weight: var(--display-weight);
+  font-stretch: var(--display-stretch);
+  letter-spacing: var(--display-tracking);
+  line-height: var(--display-leading);
+  text-wrap: balance;
+}
+@utility type-title {
+  font-family: var(--font-display);
+  font-size: var(--size-title);
+  font-weight: var(--display-weight);
+  font-stretch: var(--display-stretch);
+  letter-spacing: calc(var(--display-tracking) * 0.9);
+  line-height: calc(var(--display-leading) + 0.06);
+  text-wrap: balance;
+}
+@utility type-heading {
+  font-family: var(--font-display);
+  font-size: var(--size-heading);
+  font-weight: var(--display-weight);
+  font-stretch: var(--display-stretch);
+  letter-spacing: calc(var(--display-tracking) * 0.65);
+  line-height: 1.22;
+  text-wrap: balance;
+}
+@utility type-subheading {
+  font-family: var(--font-display);
+  font-size: var(--size-subheading);
+  font-weight: var(--display-weight);
+  font-stretch: var(--display-stretch);
+  letter-spacing: calc(var(--display-tracking) * 0.4);
+  line-height: 1.35;
+}
+@utility type-lead {
+  font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+@utility type-body {
+  font-size: calc(var(--ui-text) + 0.0625rem);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+@utility type-small {
+  font-size: max(0.8125rem, calc(var(--ui-text) - 0.0625rem));
+  line-height: 1.5;
+}
+@utility type-label {
+  font-size: var(--ui-text);
+  font-weight: var(--label-weight);
+  line-height: 1.35;
+}
+@utility type-caption {
+  font-size: max(0.75rem, calc(var(--ui-text) - 0.09375rem));
+  line-height: 1.45;
+}
+@utility type-figure {
+  font-family: var(--font-display);
+  font-size: var(--size-figure);
+  font-weight: var(--display-weight);
+  font-stretch: var(--display-stretch);
+  letter-spacing: var(--display-tracking);
+  line-height: 1;
+}
+
+/* ---- The hold ----
+   Marks the current thing: a fill behind it. `hold` is always on; put it
+   behind a state, e.g. `aria-[current]:hold`. Give a list of them `hold-list` as well,
+   and there is one hold that slides from item to item, in browsers that can. */
+@utility hold {
+  position: relative;
+  isolation: isolate;
+  color: var(--hold-foreground);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: var(--hold-radius, inherit);
+    background: var(--hold);
+    pointer-events: none;
+  }
+  .hold-list & {
+    @supports (anchor-scope: --held) {
+      isolation: auto;
+      anchor-name: --held;
+      &::before {
+        content: none;
+      }
+    }
+  }
+}
+.hold-list {
+  @supports (anchor-scope: --held) {
+    position: relative;
+    isolation: isolate;
+    anchor-scope: --held;
+    &::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      position-anchor: --held;
+      inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+      pointer-events: none;
+      transition: inset var(--duration-slow) var(--ease-settle);
+      border-radius: var(--hold-radius, var(--hold-fit, var(--control-radius)));
+      background: var(--hold);
+    }
+  }
+}
+
+/* Where the direction is known, the side in front leaves first, and the hold stretches on its way. */
+.hold-list:is([data-activation-direction="right"], [data-activation-direction="down"])::before {
+  transition-duration: var(--duration-slow), var(--duration-base), var(--duration-base), var(--duration-slow);
+  transition-property: top, right, bottom, left;
+}
+.hold-list:is([data-activation-direction="left"], [data-activation-direction="up"])::before {
+  transition-duration: var(--duration-base), var(--duration-slow), var(--duration-slow), var(--duration-base);
+  transition-property: top, right, bottom, left;
+}
+
+/* The key of a switch. */
+.switch-key {
+  --key: calc(var(--spacing) * 7 - 6px);
+  inset-inline: 3px calc(100% - 3px - var(--key));
+  transition:
+    inset-inline-start var(--duration-base) var(--ease-settle),
+    inset-inline-end var(--duration-slow) var(--ease-settle);
+  .group\/switch:active & {
+    inset-inline-end: calc(100% - 9px - var(--key));
+  }
+  &[data-checked] {
+    inset-inline: calc(100% - 3px - var(--key)) 3px;
+    transition:
+      inset-inline-start var(--duration-slow) var(--ease-settle),
+      inset-inline-end var(--duration-base) var(--ease-settle);
+    .group\/switch:active & {
+      inset-inline: calc(100% - 9px - var(--key)) 3px;
+    }
+  }
+}
+
+/* ---- Gauge ----
+   The track of a meter or a progress bar, and the part of it that is filled. */
+@utility gauge {
+  position: relative;
+  height: var(--gauge-height);
+  overflow: hidden;
+  border-radius: var(--gauge-radius);
+  corner-shape: round;
+  background: color-mix(in oklab, var(--foreground) 12%, transparent);
+}
+@utility gauge-fill {
+  height: 100%;
+  background: linear-gradient(var(--gauge-tip), var(--gauge-tip)) right / 4px 100% no-repeat var(--gauge);
+  transition: width var(--duration-slow) var(--ease-move);
+}
+
+/* ---- What a hand can hold ----
+   `knob` is a white key, such as the one in a switch. `grip` is a ball in the colour of things
+   that can be moved. Both catch a little light, in every theme. */
+@utility knob {
+  background: linear-gradient(oklch(1 0 0), oklch(0.93 0.004 160));
+  box-shadow:
+    0 1px 1px oklch(0.2 0.02 160 / 0.16),
+    0 3px 8px oklch(0.2 0.02 160 / 0.28),
+    inset 0 -1px 1px oklch(0.2 0.02 160 / 0.08);
+}
+@utility grip {
+  background: radial-gradient(circle at 35% 28%, oklch(1 0 0 / 0.32), transparent 60%) var(--grip);
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 3px 8px 1px oklch(0.2 0.02 160 / 0.3);
+}
+
+/* ---- Press ----
+   What every pressable thing does under a finger. */
+@utility pressable {
+  transition-property: color, background-color, border-color, box-shadow, translate, scale, opacity;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-move);
+  &:active:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+    translate: 0 var(--press-shift);
+    scale: var(--press-scale);
+    --tw-shadow: 0 0 #0000;
+  }
+}
+
+/* Grows the hit area to 44px on touch screens without moving anything. */
+@utility touch-target {
+  position: relative;
+  @media (pointer: coarse) {
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 50% auto auto 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      translate: -50% -50%;
+    }
+  }
+}
+
+@utility surface {
+  border-width: var(--border-width);
+  border-radius: var(--surface-radius);
+  background-color: var(--card);
+  background-image: var(--sheen-surface);
+  color: var(--card-foreground);
+  box-shadow: var(--depth-surface);
+}
+
+/* Blurs what is behind something that floats, in themes where it shows through. */
+@utility frosted {
+  backdrop-filter: var(--frost);
+}
+
+/* The top of a card. A theme can give it a fill and flip its colours, so that
+   everything inside, buttons and toggles too, uses the palette that is readable there. */
+@utility card-header {
+  color-scheme: var(--card-header-scheme);
+  background-color: var(--card-header);
+  color: var(--card-header-foreground);
+}
+
+/* A link inside running text. */
+@utility link {
+  color: var(--link);
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  text-decoration-thickness: max(1px, 0.075em);
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color var(--duration-fast);
+  &:hover {
+    text-decoration-color: currentColor;
+    text-decoration-thickness: max(2px, 0.12em);
+  }
+}
+
+@utility rounded-full {
+  border-radius: 62.5rem;
+  corner-shape: round;
+}
+
+/* ---- Layout ---- */
+@utility page {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 2.5rem);
+}
+@utility measure {
+  max-width: 65ch;
+}
+
+/* ---- Motion that repeats ---- */
+.spinner-dot {
+  animation: hold-travel 620ms cubic-bezier(0.6, 0, 0.4, 1) infinite alternate;
+}
+@keyframes hold-travel {
+  from {
+    transform: translateX(-4.5px);
+  }
+  to {
+    transform: translateX(4.5px);
+  }
+}
+@keyframes hold-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner-dot {
+    animation: hold-breathe 1.8s ease-in-out infinite;
+  }
+}
+
+.skeleton {
+  animation: skeleton-breathe 1.6s ease-in-out infinite;
+}
+@keyframes skeleton-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@utility progress-roam {
+  animation: progress-roam 1.3s cubic-bezier(0.6, 0, 0.4, 1) infinite alternate;
+}
+@keyframes progress-roam {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(200%);
+  }
+}

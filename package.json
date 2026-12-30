@@ -27,17 +27,22 @@
     "build": "vite build --logLevel warn",
     "test": "node --test test/*.test.mjs",
     "types": "tsc",
-    "design": "enqop-livery check src/ui"
+    "design": "npx --yes bun scripts/livery/cli check src/ui"
   },
   "devDependencies": {
-    "@enqop/livery": "^0.3.1",
+    "@base-ui/react": "^1.10.0",
+    "@fontsource-variable/commit-mono": "^6.0.2",
+    "@fontsource-variable/mona-sans": "^6.0.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
     "lucide-react": "^1.97.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
