@@ -591,7 +591,7 @@ export function incidentPage(id) {
             {
               type: 'button',
               onclick: () => {
-                location.reload();
+                dispatchEvent(new Event('hashchange')); // the same address, from the start
               },
             },
             icon('redo'),
