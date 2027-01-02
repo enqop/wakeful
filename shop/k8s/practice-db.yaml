@@ -50,6 +50,8 @@ spec:
           readinessProbe:
             exec: { command: [pg_isready, -U, shop, -h, 127.0.0.1] }
             periodSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
           volumeMounts:
             - { name: tickets, mountPath: /var/lib/postgresql }
             - { name: schema, mountPath: /docker-entrypoint-initdb.d }

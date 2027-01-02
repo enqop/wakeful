@@ -590,6 +590,8 @@ resource "aws_db_subnet_group" "private" {
   deletion_protection         = ⟦safe⟧
   final_snapshot_identifier   = "tickets-final"
 
+  enabled_cloudwatch_logs_exports = ["postgresql"]
+
   db_subnet_group_name   = aws_db_subnet_group.private.name
   vpc_security_group_ids = [aws_security_group.database.id]
 }
@@ -657,6 +659,10 @@ resource "aws_db_subnet_group" "private" {
         ],
         ['deletion_protection', 'Nobody can delete it, not even Terraform, until this is switched off first.'],
         ['final_snapshot', 'And if it is deleted one day, a last copy is kept under this name.'],
+        [
+          'enabled_cloudwatch_logs_exports',
+          'Keeps what the database writes about itself, such as errors, in CloudWatch, where AWS collects logs. When something goes wrong, you can read what happened.',
+        ],
         ['db_subnet_group_name', 'Put it into the private networks. See the last block.'],
         [
           'vpc_security_group_ids',
