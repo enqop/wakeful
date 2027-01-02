@@ -129,8 +129,25 @@
       }
       & > .papers {
         display: grid;
+        grid-template-rows: 1fr;
+        align-self: stretch;
         gap: 1rem;
         grid-area: papers;
+      }
+      /* The paper is as tall as what stands next to it. */
+      & .paper1 > .paper {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+      }
+      & .paper1 .plot {
+        flex: 1;
+        min-height: 19.375rem;
+      }
+      & .paper1 .plot svg {
+        position: absolute;
+        inset: 0;
+        height: 100%;
       }
     }
   }
@@ -164,6 +181,9 @@
   }
   header button.inline-flex {
     min-width: 2.75rem;
+  }
+  .code2 li {
+    min-height: 2.25rem;
   }
   .grip::after {
     content: '';

@@ -71,7 +71,7 @@ This part needs only Node, without `npm install`.
 
 ```sh
 node bin/wakeful.mjs list              # the path, and where you are on it
-node bin/wakeful.mjs learn docker      # a lesson, as plain text
+node bin/wakeful.mjs learn docker      # a lesson, as plain text, and its questions
 node bin/wakeful.mjs page              # get paged, with a running clock
 node bin/wakeful.mjs try three-tries   # an experiment
 node bin/wakeful.mjs log               # were you right when you were sure?
@@ -115,4 +115,4 @@ It will not teach your fingers a real cluster. For that, use a real one: [iximiu
 
 The best contributions are a sentence that lost you, an incident that happened to you, and an experiment that proves the simulator wrong. [CONTRIBUTING.md](CONTRIBUTING.md) explains how. The simulator, the lessons and the command line have no dependencies, the site is built with React and [Livery](https://github.com/enqop/livery), and every claim in every lesson is checked by `npm test`.
 
-[MIT licence](LICENSE). The fonts, Special Gothic and Commit Mono, are under the SIL Open Font License.
+[MIT licence](LICENSE). The fonts, Mona Sans and Commit Mono, are under the SIL Open Font License. `npm run build` writes the licences of everything the site ships into `dist/licenses.txt`.

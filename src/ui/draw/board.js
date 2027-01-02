@@ -396,6 +396,7 @@ export class Board {
       const s = f.app[a];
       const e = E[a];
       put(e.read, a === 'worker' ? `${n0(s.rate)}/s` : ms(s.p99));
+      if (a !== 'worker') attr(e.read.parentElement, 'data-of', 'slowest 1%');
       lamps(e.lamps, s.pods, reveal);
       if (a !== 'worker') {
         setMeter(e.m, s.busy);
@@ -609,7 +610,7 @@ function pods(el, list, reveal) {
     attr(
       p,
       'title',
-      `${a} pod: ${{ ok: 'ready', start: 'starting', crash: 'restarting after a crash', pend: 'waiting for a machine', lie: 'gets traffic but cannot answer', ill: 'ready, says Kubernetes, but something is wrong with it', dead: 'gone with its machine' }[s]}`,
+      `${a} pod: ${{ ok: 'ready', start: 'starting', crash: 'restarting after a crash', pull: 'waiting for an image that does not exist', pend: 'waiting for a machine', lie: 'gets traffic but cannot answer', ill: 'ready, says Kubernetes, but something is wrong with it', dead: 'gone with its machine' }[s]}`,
     );
   });
 }

@@ -1,7 +1,7 @@
 // What the command line keeps on disk. All of it is in .wakeful/, and all of it
 // is yours: plain JSON and Markdown, on this machine only.
 
-import { readFileSync, writeFileSync, mkdirSync, renameSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, renameSync, existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { clean, fresh, merge } from '../content/book.js';
@@ -27,7 +27,21 @@ export function write(f, text) {
   renameSync(`${f}.${process.pid}`, f);
 }
 
-export const book = () => clean(read(BOOK)) || fresh();
+let told = false;
+/** A logbook that cannot be read is put aside, not written over. */
+export function book() {
+  const b = clean(read(BOOK));
+  if (b) return b;
+  if (existsSync(BOOK) && !told) {
+    let n = 1;
+    const at = () => `${BOOK}.broken${n > 1 ? `-${n}` : ''}`;
+    while (existsSync(at())) n++;
+    renameSync(BOOK, at());
+    told = true;
+    console.error(`Your logbook could not be read, so it was put aside: ${at()}\nA new one begins now.`);
+  }
+  return fresh();
+}
 export const keepBook = (b, replace = false) =>
   write(BOOK, JSON.stringify(replace ? clean(b) : merge(book(), clean(b)), null, 2));
 export const session = () => {
@@ -35,6 +49,10 @@ export const session = () => {
   return isSession(s) ? s : null;
 };
 export const keepSession = (s) => write(NOW, JSON.stringify(s, null, 2));
+/** The browser erased everything it knew. An incident that runs in a terminal is not its business. */
+export const dropSession = () => {
+  if (session()?.by === 'browser') rmSync(NOW, { force: true });
+};
 
 /** A file somebody wrote by hand: say what is wrong with it. */
 export function load(name) {

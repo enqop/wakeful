@@ -11,24 +11,32 @@ import { PLACES, CAUSES } from '../content/incidents.js';
 import { LIMIT, whatIf, movesOf, damage, amount, judge, named, placeName, causeName, draft } from '../content/desk.js';
 import { byId } from '../content/experiments.js';
 import * as files from './files.js';
-import { amber, bold, dim, green, json, red, say, typed, words, wrap } from './say.js';
+import { amber, bold, dim, green, json, line as lineOf, red, say, typed, words, wrap } from './say.js';
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const since = (s) => `${s.clock}, ${mmss(s.w.t - s.paged)} since the page`;
 const keep = (s, file) => files.keepSession({ ...s.save(), file: file || null });
 
 /** The incident being worked on, wherever that is happening. */
-export function current({ over = false } = {}) {
+export function current({ over = false, old = false } = {}) {
   const saved = files.session();
-  if (!saved || (!over && !running(saved)))
+  if (saved && !saved.over && !over && !old && !running(saved))
+    throw new Error(
+      `Nobody has touched "${files.find(saved.file || saved.id)?.title || saved.id}" for some hours. \`wakeful resume\` goes on with it, \`wakeful page --new\` begins another one.`,
+    );
+  if (!saved || (!over && saved.over))
     throw new Error('No incident is running. Start one with `wakeful page`, or in the browser with `wakeful start`.');
   const inc = files.find(saved.file || saved.id);
   if (!inc) throw new Error(`The incident "${saved.id}" is not here any more.`);
-  return { s: new Session(inc, saved), saved, inc };
+  try {
+    return { s: new Session(inc, saved), saved, inc };
+  } catch {
+    throw new Error('The incident was saved, but the file is damaged. `wakeful page --new` begins another one.');
+  }
 }
 /** Changes are for the terminal that owns the incident. The browser keeps its own clock. */
-function mine() {
-  const c = current();
+function mine(o) {
+  const c = current(o);
   if (c.saved.by === 'browser')
     throw new Error(
       'This incident is being worked on in the browser. From here you can look (`wakeful look`, `wakeful ask`), not act.',
@@ -66,7 +74,8 @@ export function drafts() {
 
 export async function page(o) {
   const open = files.session();
-  if (running(open) && !o.new) {
+  // One of your own waits as long as you like. One in the browser is kept there anyway.
+  if (open && !open.over && (open.by !== 'browser' || running(open)) && !o.new) {
     const was = files.find(open.file || open.id);
     throw new Error(
       open.by === 'browser'
@@ -121,13 +130,13 @@ export function look(o) {
 
 export function ask(o) {
   const { s } = current();
-  const r = s.run(o._.slice(1).join(' '), true);
+  const r = s.run(lineOf(o._.slice(1)), true);
   say(r.out);
   if (r.bad) process.exitCode = 1;
 }
 
 export function run(o) {
-  const line = o._.slice(1).join(' ');
+  const line = lineOf(o._.slice(1));
   if (!line) throw new Error('Which command? For example: wakeful do "kubectl get pods"');
   const { s, saved } = mine();
   const r = s.run(line);
@@ -410,8 +419,9 @@ function live(s, file) {
   });
 }
 export function resume() {
-  const { s, saved, inc } = mine();
+  const { s, saved, inc } = mine({ old: true });
   opening(inc, s);
+  keep(s, saved.file);
   if (!process.stdin.isTTY) return say(since(s));
   return live(s, saved.file);
 }

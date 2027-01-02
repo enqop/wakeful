@@ -6,6 +6,7 @@ import { APPS, drift, plan, nodeOf, specOf, podsOf } from '../../engine/index.js
 const podState = (w, p) => {
   if (p.node === null) return 'pend';
   if (p.phase === 'CrashLoopBackOff' || p.phase === 'Restarting') return 'crash';
+  if (/ImagePull/.test(p.phase)) return 'pull';
   const n = nodeOf(w, p);
   if (n?.deadAt != null) return p.ready ? 'lie' : 'dead'; // still on the list, no longer there
   if (p.started === null) return 'start';

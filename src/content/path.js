@@ -5,6 +5,7 @@
 // check that.
 
 import { byId } from './experiments.js';
+import { route } from './route.js';
 import { shuffle } from './shuffle.js';
 import { ONE } from './path/1-one-computer.js';
 import { TWO } from './path/2-containers.js';
@@ -695,27 +696,10 @@ STAGES.forEach((s, i) => {
   s.n = i + 1;
 });
 
-export const LESSONS = STAGES.flatMap((s) => s.lessons);
+export const { LESSONS, lesson, stage, stageOf, needs, ROUTE, after } = route(STAGES);
+export { OLD } from './route.js';
 
 shuffle([...LESSONS, ...STAGES].flatMap((x) => x.check));
-export const lesson = (id) => LESSONS.find((l) => l.id === id);
-export const stage = (id) => STAGES.find((s) => s.id === id);
-export const stageOf = (id) =>
-  STAGES.find((s) => s.lessons.some((l) => l.id === id) || id in s.tries || s.calls.includes(id));
-/** Which lessons an experiment builds on. */
-export const needs = (id) => (stageOf(id)?.tries[id] || []).map(lesson);
-
-/** Everything in order: { kind, id, hash }. */
-export const ROUTE = STAGES.flatMap((s) => [
-  ...s.lessons.map((l) => ({ kind: 'lesson', id: l.id, hash: `learn-${l.id}`, stage: s })),
-  ...(s.check.length ? [{ kind: 'check', id: s.id, hash: `check-${s.id}`, stage: s }] : []),
-  ...Object.keys(s.tries).map((id) => ({ kind: 'try', id, hash: id, stage: s })),
-  ...s.calls.map((id) => ({ kind: 'call', id, hash: `incident-${id}`, stage: s })),
-]);
-export const after = (hash) => ROUTE[ROUTE.findIndex((x) => x.hash === hash) + 1] || null;
-
-/** Lessons that existed before the path did. Old links still work. */
-export const OLD = { aws: 'cloud', monitoring: 'metrics', sre: 'slo' };
 
 /**
  * A question that comes back later: `learn-pod/1` is the second one of that lesson, `leak` the one of that

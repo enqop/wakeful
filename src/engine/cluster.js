@@ -176,11 +176,13 @@ function judgeCanary(w, a, cur) {
   const reason =
     now.crash || cur.some((p) => p.restarts > 1)
       ? 'canary pods keep restarting'
-      : now.err > 0.02
-        ? `${Math.round(now.err * 100)}% of canary requests failed`
-        : cost(now) > cost(was) * 1.5
-          ? `canary latency is ${(cost(now) / cost(was)).toFixed(1)}x stable`
-          : null;
+      : !RELEASES[a][w.live[a].image]
+        ? 'the image of the canary cannot be pulled'
+        : now.err > 0.02
+          ? `${Math.round(now.err * 100)}% of canary requests failed`
+          : cost(now) > cost(was) * 1.5
+            ? `canary latency is ${(cost(now) / cost(was)).toFixed(1)}x stable`
+            : null;
   if (!c.readyAt && (cur.every((p) => p.ready) || w.t - c.since > 60)) c.readyAt = w.t;
   if (c.readyAt && w.t - c.readyAt >= 60) {
     if (reason) {
@@ -241,6 +243,21 @@ function crash(w, p, reason, msg) {
 }
 export { crash };
 
+/** Nobody ever pushed this tag. The kubelet tries again and again, and waits longer each time. */
+function pull(w, p, tag) {
+  p.pulls = (p.pulls || 0) + 1;
+  p.phase = p.pulls === 1 ? 'ErrImagePull' : 'ImagePullBackOff';
+  p.until = w.t + Math.min(300, 10 * 2 ** (p.pulls - 1));
+  const image = `nightjar/${p.app}:${tag}`;
+  note(
+    w,
+    'Warning',
+    p.pulls === 1 ? 'Failed' : 'BackOff',
+    `pod/${p.name}`,
+    p.pulls === 1 ? `Failed to pull image "${image}": ${image}: not found` : `Back-off pulling image "${image}"`,
+  );
+}
+
 function kubelet(w, p) {
   const n = nodeOf(w, p);
   if (!n || n.deadAt !== null) return;
@@ -249,6 +266,7 @@ function kubelet(w, p) {
   const tr = traits(p.app, s.image);
   if (p.started === null) {
     if (p.until !== null && w.t < p.until) return;
+    if (!RELEASES[p.app][s.image]) return pull(w, p, s.image);
     Object.assign(p, { started: w.t, phase: 'Running', until: null, rf: 0, lf: 0, ready: s.readiness === 'none' });
     return;
   }

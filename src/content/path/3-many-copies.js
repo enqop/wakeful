@@ -24,6 +24,7 @@ export const THREE = [
     title: 'How do several copies share the work?',
     problem:
       'One copy of the shop is one accident away from being closed. So you start three. Now a visitor types one address. Which copy answers?',
+    short: 'A load balancer shares the requests between the copies, and leaves out the ones that do not answer.',
     is: [
       'A **load balancer** stands in front. Visitors know only its address. It hands each request to one of the copies.',
       'Its second job is the more important one. It keeps asking every copy “are you well?”, and stops using those that do not answer. That is a **health check**.',
@@ -317,6 +318,7 @@ http {
     title: 'What is Kubernetes?',
     problem:
       'You run six containers on three computers. At three in the morning one of them crashes, and somebody has to start it again. On Friday a whole computer dies.',
+    short: 'You say what you want. Kubernetes keeps comparing that with what is running, and repairs the difference.',
     is: [
       '**Kubernetes** looks after containers on many computers. You do not tell it what to do. You tell it what you want: “six copies of the shop”. It compares that with what is running, all day and all night, and repairs the difference.',
       'This one idea, **desired state**, returns in Terraform and in Argo CD. If you understand it here, you have understood half of modern infrastructure.',
@@ -613,6 +615,7 @@ spec:
     name: 'Inside Kubernetes',
     title: 'Who does what inside Kubernetes?',
     problem: 'You type `kubectl apply`, and a moment later a container runs on some machine. Who started it?',
+    short: 'Kubernetes is several small programs that look at the same notebook, and each does its own part.',
     is: [
       'Not one big program, but several small ones, and each does one thing. The **API server** takes your order. **etcd** writes it down. **Controllers** notice what is missing. The **scheduler** picks a machine. The **kubelet** on that machine starts the container.',
       'None of them gives orders to another. They all look at the same notebook and do their own part. That is why the system keeps going when one of them is away for a while.',
@@ -790,6 +793,8 @@ spec:
     title: 'How does Kubernetes know that a copy works?',
     problem:
       'You release a new version on a quiet afternoon. For thirty seconds, one visitor in eight gets an error. The new version has no bug at all.',
+    short:
+      'Readiness decides who gets visitors. Liveness decides who is restarted. Liveness only ever asks about the program itself.',
     is: [
       'A program that has been started is not yet a program that can answer. It may still be loading. Kubernetes does not know that unless you give it a question to ask: a **probe**.',
       '**Readiness** asks “can you take visitors now?”. A no means: send nobody, for the moment. **Liveness** asks “are you stuck?”. Several bad answers mean: restart it. A **Service** is the one lasting address for all ready pods.',

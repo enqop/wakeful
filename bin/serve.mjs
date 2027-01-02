@@ -10,7 +10,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isBook } from '../src/content/book.js';
 import { isSession } from '../src/content/session.js';
-import { book, keepBook, keepSession, root } from '../src/cli/files.js';
+import { book, dropSession, keepBook, keepSession, root } from '../src/cli/files.js';
 
 const SITE = join(root, 'dist'); // what `npm run build` makes
 
@@ -60,14 +60,18 @@ export async function api(req, res) {
       return send(403, 'This server is for this machine only.'); // another name that points here is somebody else’s page
     if (req.method === 'GET' && pathname === '/api/logbook')
       return send(200, JSON.stringify(book()), 'application/json');
-    if (req.method !== 'POST') return send(405, 'POST');
+    if (req.method !== 'POST' && !(req.method === 'DELETE' && pathname === '/api/incident')) return send(405, 'POST');
     // Only this page may write: a form on another site cannot send JSON.
     const from = req.headers.origin;
     if (
       (from && !(URL.canParse(from) && new URL(from).host === req.headers.host)) ||
-      !/^application\/json/.test(req.headers['content-type'] || '')
+      (req.method === 'POST' && !/^application\/json/.test(req.headers['content-type'] || ''))
     )
       return send(403, 'no');
+    if (req.method === 'DELETE') {
+      dropSession();
+      return send(204);
+    }
     let body = '';
     for await (const c of req) {
       body += c;

@@ -39,15 +39,24 @@ export const typed = (text) => String(text).replace(/(?<![\w/@.])wakeful (?=[a-z
 export const say = (...xs) => console.log(typed(xs.join('\n')));
 export const json = (x) => console.log(JSON.stringify(x, null, 2));
 
-/** ['do', 'x', '--every', '30', '--json'] -> { _: ['do', 'x'], every: '30', json: true } */
+/** What was typed after `do`, as one line again. The shell took the quotes away; words with spaces need them back. */
+export const line = (args) =>
+  args.length < 2
+    ? (args[0] ?? '')
+    : args.map((x) => (x === '' || /[\s|&;]/.test(x) ? (x.includes('"') ? `'${x}'` : `"${x}"`) : x)).join(' ');
+
+/** ['do', 'x', '--every', '30', '--json'] -> { _: ['do', 'x'], every: '30', json: true }. `--set` can come more than once. */
 export function options(argv, flags = [], known = null) {
   const o = { _: [] };
+  const put = (k, v) => {
+    o[k] = k === 'set' && o.set !== undefined ? [].concat(o.set, v) : v;
+  };
   for (let i = 0; i < argv.length; i++) {
     const m = /^--([a-z-]+)(?:=(.*))?$/s.exec(argv[i]);
     if (!m) o._.push(argv[i]);
-    else if (m[2] !== undefined) o[m[1]] = m[2];
-    else if (flags.includes(m[1]) || i + 1 >= argv.length) o[m[1]] = true;
-    else o[m[1]] = argv[++i];
+    else if (m[2] !== undefined) put(m[1], m[2]);
+    else if (flags.includes(m[1]) || i + 1 >= argv.length) put(m[1], true);
+    else put(m[1], argv[++i]);
   }
   const odd = known && Object.keys(o).find((k) => k !== '_' && !known.includes(k));
   if (odd)

@@ -2,6 +2,7 @@
 
 import { podsOf, rulesOf, resolve, parseRule, shown, DOOR_LABEL } from '../engine/index.js';
 import { noise } from '../engine/math.js';
+import { integer } from './args.js';
 import { DIALECTS, text } from '../content/dialects.js';
 import { age, table, clock, podIp } from './format.js';
 
@@ -156,8 +157,9 @@ function log(w, n) {
 }
 
 /** kubectl, for everything that belongs to the gateway. Returns null when it is about something else. */
-export function doorKubectl(w, cmd, args) {
-  const [a, b = ''] = args;
+export function doorKubectl(w, cmd, args, tail) {
+  // rollout restart deploy/gateway: there the thing itself comes second
+  const [a, b = ''] = cmd === 'rollout' ? args.slice(1) : args;
   const what = (a || '').split('/');
   const kind = {
     gatewayclass: 'class',
@@ -177,9 +179,8 @@ export function doorKubectl(w, cmd, args) {
       'Error from server (NotFound): deployments.apps "gateway" not found. The AWS load balancer sends visitors straight to the web pods here.',
     );
   if (mine && cmd === 'logs') {
-    const i = args.indexOf('--tail');
-    const v = args.find((x) => x.startsWith('--tail='))?.slice(7) || (i >= 0 ? args[i + 1] : null);
-    return log(w, v === null ? null : Math.min(60, parseInt(v, 10) || 16));
+    const n = tail === undefined ? null : integer('tail', tail);
+    return n === 0 ? '' : log(w, n === null ? null : n < 0 ? 60 : Math.min(60, n));
   }
   if (mine && cmd === 'exec') {
     const pods = podsOf(w, 'web')

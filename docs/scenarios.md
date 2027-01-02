@@ -19,7 +19,7 @@ A scenario is a starting state and a list of things that happen. It is plain JSO
 ```sh
 node bin/wakeful.mjs sim my.json --keys buy,pay.arr --every 20
 node bin/wakeful.mjs sim - < my.json
-node bin/wakeful.mjs sim knee --set pods=10      # an experiment, with a knob turned
+node bin/wakeful.mjs sim knee --set pods=10      # an experiment, with a knob turned (--set again for another one)
 node bin/wakeful.mjs sim                   # everything that can happen, everything that can be read
 ```
 
@@ -61,7 +61,7 @@ Three machines in three zones, a database with two cores and room for 200 connec
 | `argo` | `app`, `op`: `off`, `on`, `sync` |
 | `flag` | `name`: `coalesce` or `payLater`, `on` |
 
-Releases that behave differently: web `7.1.3` (1% errors) and `7.2.0` (30%), catalog `4.3.0` (forty queries per page), `4.4.0` (leaks memory), `4.5.0` (five times the CPU), checkout `2.9.0` (35% errors) and `2.9.1` (does not start). Any other tag behaves like the current one.
+Releases that behave differently: web `7.1.3` (1% errors) and `7.2.0` (30%), catalog `4.3.0` (forty queries per page), `4.4.0` (leaks memory), `4.5.0` (five times the CPU), checkout `2.9.0` (35% errors) and `2.9.1` (does not start). web `7.1.4` to `7.1.7` behave like the current one. Nobody ever pushed any other tag, so its new pods end in `ImagePullBackOff`.
 
 ### The world changes
 

@@ -1,14 +1,9 @@
 // The lessons, experiments and incidents are plain JavaScript, because the command
-// line and Claude Code read them too. These are their shapes, for the pages.
+// line and Claude Code read them too. These are their shapes, for the pages, and their names.
+// What is in them comes with the page that shows it: see course.ts.
 
-import { EXPERIMENTS as experiments, byId as experimentById, defaults as knobs } from '../../content/experiments.js';
-import {
-  INCIDENTS as incidents,
-  incident as incidentById,
-  PLACES as places,
-  CAUSES as causes,
-} from '../../content/incidents.js';
-import * as path from '../../content/path.js';
+import { NAMES } from 'virtual:names';
+import * as roads from '../../content/route.js';
 import * as map from '../../content/map.js';
 import { WORDS as words, SPELLINGS as spellings } from '../../content/words.js';
 import { PARTS as parts } from '../../content/parts.js';
@@ -87,6 +82,8 @@ export type Lesson = {
   name: string;
   title: string;
   problem: string;
+  /** The whole lesson in a sentence or two, for its end. */
+  short: string;
   is: string[];
   like?: string;
   words: string[];
@@ -101,6 +98,10 @@ export type Lesson = {
   own?: { needs: string; cmds: [string, string][] };
   more?: [string, string];
 };
+/** What the lists know about a lesson, an experiment and an incident. */
+export type Named = { id: string; name: string; title: string };
+export type Try = { id: string; title: string; type: Experiment['predict']['type'] };
+export type Call = Pick<Incident, 'id' | 'level' | 'title' | 'minutes' | 'brief'>;
 export type Stage = {
   id: string;
   n: number;
@@ -109,10 +110,11 @@ export type Stage = {
   tools: string;
   can: string;
   parts: string[];
-  lessons: Lesson[];
+  lessons: Named[];
   tries: Record<string, string[]>;
   calls: string[];
-  check: Question[];
+  /** One entry for each question of the check. */
+  check: unknown[];
   page?: [string, string];
   real?: [string, string][];
 };
@@ -190,28 +192,34 @@ type Part = {
 };
 export type Link = [string, string, string, string];
 
-export const EXPERIMENTS = experiments as unknown as Experiment[];
-export const experiment = experimentById as unknown as (id: string) => Experiment | undefined;
-export const knobsOf = knobs as unknown as (e: Experiment) => Record<string, unknown>;
-export const INCIDENTS = incidents as unknown as Incident[];
-export const incident = incidentById as unknown as (id: string) => Incident | undefined;
-export const PLACES = places as unknown as [string, string][];
-export const CAUSES = causes as unknown as [string, string][];
+const { stages, experiments, incidents } = NAMES as unknown as {
+  stages: Stage[];
+  experiments: Try[];
+  incidents: Call[];
+};
+const by = <T extends { id: string }>(xs: T[]) => {
+  const all = new Map(xs.map((x) => [x.id, x]));
+  return (id: string) => all.get(id);
+};
+export const EXPERIMENTS = experiments;
+export const experiment = by(experiments);
+export const INCIDENTS = incidents;
+export const incident = by(incidents);
 
-export const STAGES = path.STAGES as unknown as Stage[];
-export const LESSONS = path.LESSONS as unknown as Lesson[];
-export const ROUTE = path.ROUTE as unknown as Stop[];
-export const OLD = path.OLD as Record<string, string>;
-export const lesson = path.lesson as unknown as (id: string) => Lesson | undefined;
-export const stage = path.stage as unknown as (id: string) => Stage | undefined;
-export const stageOf = path.stageOf as unknown as (id: string) => Stage | undefined;
-export const needs = path.needs as unknown as (id: string) => Lesson[];
-export const after = path.after as unknown as (hash: string) => Stop | undefined;
-export const question = path.question as unknown as (
-  id: string,
-  step: number,
-) =>
-  { q: string; options: string[]; answer: number; why: (k: number) => string; title: string; hash: string } | undefined;
+const road = roads.route(stages) as unknown as {
+  LESSONS: Named[];
+  ROUTE: Stop[];
+  needs: (id: string) => Named[];
+  after: (hash: string) => Stop | undefined;
+};
+export const STAGES = stages;
+export const LESSONS = road.LESSONS;
+export const ROUTE = road.ROUTE;
+export const OLD = roads.OLD as Record<string, string>;
+export const lesson = by(LESSONS);
+export const stage = by(stages);
+export const stageOf = (id: string) => ROUTE.find((x) => x.id === id && x.kind !== 'check')?.stage;
+export const { needs, after } = road;
 
 export const MAP = map.PARTS as unknown as Record<string, Part>;
 export const LINKS = map.LINKS as unknown as Link[];

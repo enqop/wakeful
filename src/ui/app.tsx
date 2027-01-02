@@ -2,14 +2,16 @@
 
 import { Component, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { experiment, incident, lesson, OLD, stage } from './kit/content';
-import { ColorModeButton, SiteHeader, Toaster, toast } from './kit/design';
+import { Button, ColorModeButton, SiteHeader, Toaster, toast } from './kit/design';
 import { Band, Bird } from './kit/ui';
 import { HomePage } from './pages/home';
-import { CheckPage, LearnPage } from './pages/learn';
+import { LearnPage } from './pages/learn';
 import { ExperimentsPage, IncidentsPage } from './pages/lists';
+import { remember, settle } from './scroll.js';
 import { ontrouble } from './store.js';
 
 // The first page and the path come at once. The others load when they are opened.
+const CheckPage = lazy(() => import('./pages/check').then((m) => ({ default: m.CheckPage })));
 const DoorPage = lazy(() => import('./pages/door').then((m) => ({ default: m.DoorPage })));
 const ExperimentPage = lazy(() => import('./pages/experiment').then((m) => ({ default: m.ExperimentPage })));
 const IncidentPage = lazy(() => import('./pages/incident').then((m) => ({ default: m.IncidentPage })));
@@ -100,6 +102,7 @@ class Safe extends Component<{ children: ReactNode }, { broken: boolean }> {
         <p className="text">
           That is our mistake, not yours. Your logbook is safe. Loading the page again often helps.
         </p>
+        <Button onClick={() => location.reload()}>Load it again</Button>
       </Lost>
     );
   }
@@ -109,6 +112,7 @@ export function App() {
   // The number makes a page start afresh, also when the address stays the same.
   const [[id, turn], go] = useState<[string, number]>(() => [address(), 0]);
   const main = useRef<HTMLElement>(null);
+  useEffect(remember, []);
   useEffect(() => {
     const on = () => go(([, n]) => [address(), n + 1]);
     addEventListener('hashchange', on);
@@ -124,8 +128,8 @@ export function App() {
   const { title, nav, page } = route(id);
   useEffect(() => {
     document.title = title ? `${title} · Wakeful` : 'Wakeful';
+    settle();
     if (!turn) return;
-    scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
   }, [title, turn]);
   return (
@@ -140,7 +144,9 @@ export function App() {
       >
         Skip to content
       </a>
+      {/* Going back closes the menu on a phone, because every page brings its own header. */}
       <SiteHeader
+        key={`header${turn}`}
         homeHref="#home"
         currentPath={`#${nav}`}
         nav={NAV}
@@ -166,7 +172,12 @@ export function App() {
             </a>
           ))}
         </nav>
-        <span>Open source, MIT.</span>
+        <span>
+          Open source, MIT.{' '}
+          <a className="link" href="./licenses.txt">
+            Licences of what it uses
+          </a>
+        </span>
       </footer>
       <Toaster />
     </>

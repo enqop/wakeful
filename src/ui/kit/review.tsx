@@ -3,7 +3,7 @@
 import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import * as store from '../store.js';
-import { question } from './content';
+import { question } from './course';
 import { Button } from './design';
 import { Answers, Row, Seg, SURE } from './ui';
 import { rich } from './words';
@@ -14,11 +14,8 @@ const all = (): [string, Asked][] =>
     const q = question(id, (store.get().quiz as Record<string, { step: number }>)[id].step);
     return q ? [[id, q]] : [];
   });
-/** How many questions are waiting. */
-export const waiting = () => all().length;
-
 /** One after the other. First you say how sure you are of the answer in your head, then the answers appear. */
-export function Review({ most = 99 }: { most?: number }) {
+export default function Review({ most = 99 }: { most?: number }) {
   const [list] = useState(() => all().slice(0, most));
   const [i, go] = useState(0);
   const [sure, setSure] = useState<number | null>(null);

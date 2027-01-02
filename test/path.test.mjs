@@ -41,7 +41,7 @@ test('an experiment comes after the lessons it builds on, or says so', () => {
 test('each lesson is complete', () => {
   assert.equal(new Set(LESSONS.map((l) => l.id)).size, LESSONS.length);
   for (const l of LESSONS) {
-    for (const k of ['name', 'title', 'problem', 'explain']) assert.ok(l[k], `${l.id}: ${k}`);
+    for (const k of ['name', 'title', 'problem', 'short', 'explain']) assert.ok(l[k], `${l.id}: ${k}`);
     assert.ok(l.is.length && l.check.length >= 2 && l.words.length, l.id);
     assert.ok(l.fig || l.inside || l.bench || l.hands, `${l.id} has nothing to touch`);
     for (const w of l.words) assert.ok(WORDS[w], `${l.id}: the word ${w}`);

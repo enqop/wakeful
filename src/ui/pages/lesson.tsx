@@ -2,7 +2,8 @@
 // terminal, and at the end whether it stuck.
 
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { type Lesson, LESSONS, lesson, partsOf, type Stage, stageOf, WORDS } from '../kit/content';
+import { type Lesson, partsOf, type Stage, stageOf, WORDS } from '../kit/content';
+import { LESSONS, lesson } from '../kit/course';
 import { Corner } from '../kit/corner';
 import { Accordion, Button, ButtonLink, Checkbox, CodeBlock, cn, Field, Textarea } from '../kit/design';
 import { Figure } from '../kit/figure';
@@ -17,13 +18,19 @@ type Said = { text: string; before?: string; had?: string[] } | undefined;
 function InYourWords({ of: L }: { of: Lesson }) {
   const E = L.explain as NonNullable<Lesson['explain']>;
   const [was] = useState(() => store.said(L.id) as Said);
-  const [text, setText] = useState(was?.text ?? '');
+  const [text, setText] = useState(() => (store.draft(L.id) as string | null) ?? was?.text ?? '');
   const [kept, keep] = useState(was?.text ?? '');
   const [had, setHad] = useState<string[]>(was?.had ?? []);
+  const short = text.trim().length < 20;
   const save = (words: string, points: string[]) => {
+    store.jot(L.id, null);
     keep(words);
     setHad(points);
     store.tell(L.id, words, points);
+  };
+  const mark = (points: string[]) => {
+    setHad(points);
+    store.tell(L.id, kept, points);
   };
   const left = E.points.length - had.length;
   return (
@@ -35,16 +42,29 @@ function InYourWords({ of: L }: { of: Lesson }) {
           rows={5}
           placeholder="Write as if you were talking to a friend."
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            store.jot(L.id, e.target.value.trim() === kept ? null : e.target.value);
+          }}
         />
       </Field>
-      <Button
-        className="justify-self-start"
-        disabled={text.trim().length < 20 || text.trim() === kept}
-        onClick={() => save(text.trim(), had)}
-      >
-        {kept ? 'Keep the new version' : 'Compare it'}
-      </Button>
+      <Row>
+        <Button
+          disabled={short || text.trim() === kept}
+          focusableWhenDisabled
+          aria-describedby={`why-${L.id}`}
+          onClick={() => save(text.trim(), had)}
+        >
+          {kept ? 'Keep the new version' : 'Keep it and see the points'}
+        </Button>
+        <span id={`why-${L.id}`} className="type-small text-muted-foreground">
+          {kept && text.trim() === kept
+            ? 'Kept in your logbook.'
+            : short
+              ? 'Write a sentence or two first.'
+              : 'You compare it yourself. Nobody marks it.'}
+        </span>
+      </Row>
       <div role="status">
         {kept && (
           <div className="enter grid gap-3">
@@ -54,7 +74,7 @@ function InYourWords({ of: L }: { of: Lesson }) {
                 key={p}
                 label={rich(p)}
                 checked={had.includes(p)}
-                onCheckedChange={(yes) => save(kept, yes ? [...had, p] : had.filter((x) => x !== p))}
+                onCheckedChange={(yes) => mark(yes ? [...had, p] : had.filter((x) => x !== p))}
               />
             ))}
             <p className="text">
@@ -73,13 +93,19 @@ function InYourWords({ of: L }: { of: Lesson }) {
 export function LessonPage({ id }: { id: string }) {
   const L = lesson(id) as Lesson;
   const S = stageOf(id) as Stage;
-  const n = S.lessons.indexOf(L);
+  const n = S.lessons.findIndex((x) => x.id === id);
   const [stuck, setStuck] = useState<boolean | null>(null);
   const spots = useRef<Record<string, HTMLElement | null>>({});
   useEffect(() => {
     store.visit(`learn-${id}`);
   }, [id]);
 
+  const top = L.fig || L.inside;
+  const picture = useRef<HTMLElement>(null);
+  const jump = (el?: HTMLElement | null) => {
+    el?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
+    el?.focus({ preventScroll: true });
+  };
   const jumps: string[] = [];
   const part = (label: string | null, tone: 'paper' | 'desk', kind: string, children: ReactNode) => {
     if (label) jumps.push(label);
@@ -212,10 +238,15 @@ export function LessonPage({ id }: { id: string }) {
             ) : (
               <>
                 <strong>Good that you tried. </strong>
-                What you missed will come back tomorrow. Look at the picture at the top once more before you go on.
+                What you missed will come back tomorrow.
               </>
             )}
           </p>
+          {stuck === false && (
+            <Button variant="outline" className="mt-4" onClick={() => jump(picture.current)}>
+              {top ? 'Look at the picture once more' : 'Read the beginning once more'}
+            </Button>
+          )}
         </div>
         {L.explain && <InYourWords of={L} />}
       </div>,
@@ -246,7 +277,6 @@ export function LessonPage({ id }: { id: string }) {
       ),
     );
 
-  const top = L.fig || L.inside;
   const wide = !L.fig || !!top?.at;
   const like = L.like ? (
     <p className="type-body border-input border-s-4 ps-4">
@@ -261,7 +291,7 @@ export function LessonPage({ id }: { id: string }) {
   ];
   return (
     <Words known={known}>
-      <Band tone="wall" className="lessontop" data-lesson={id}>
+      <Band tone="wall" className="lessontop" data-lesson={id} ref={top ? undefined : picture} tabIndex={-1}>
         <p className="mb-4">
           <a className="link" href="#learn">
             Stage {S.n}: {S.name}
@@ -282,7 +312,7 @@ export function LessonPage({ id }: { id: string }) {
             {like}
           </div>
           {top && (
-            <div>
+            <div ref={(el) => void (picture.current = el)} tabIndex={-1}>
               {!L.fig && <h2 className="type-heading mb-4">{top.title}</h2>}
               <Figure of={top} />
             </div>
@@ -290,16 +320,7 @@ export function LessonPage({ id }: { id: string }) {
         </div>
         <nav aria-label="In this lesson" className="mt-8 flex flex-wrap gap-2">
           {jumps.map((label) => (
-            <Button
-              key={label}
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                const el = spots.current[label];
-                el?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
-                el?.focus({ preventScroll: true });
-              }}
-            >
+            <Button key={label} size="sm" variant="secondary" onClick={() => jump(spots.current[label])}>
               {label}
             </Button>
           ))}
@@ -307,9 +328,13 @@ export function LessonPage({ id }: { id: string }) {
       </Band>
       {parts}
       <Band className="lastband">
+        <h2 className="type-title mb-3">In short</h2>
+        <Lead className="mb-9">
+          <Say>{L.short}</Say>
+        </Lead>
         <div className="two items-end [--left:7fr] [--right:5fr]">
           <div>
-            <h2 className="type-title mb-3">Words from this lesson</h2>
+            <h2 className="type-heading mb-3">Words from this lesson</h2>
             <WordList ids={L.words} />
           </div>
           <div className="grid gap-5 self-end">

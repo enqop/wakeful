@@ -10,6 +10,7 @@ export const SEVEN = [
     name: 'Metrics',
     title: 'What is monitoring?',
     problem: 'A customer writes that the shop has been slow since yesterday. You had no idea.',
+    short: 'Measure what visitors get: how many requests, how many failed, how long they took.',
     is: [
       '**Monitoring** collects numbers from everything that runs, all the time. How many requests? How many failed? How long did they take? Such a number over time is called a **metric**.',
       '**Prometheus** is a common program for this. Every 15 seconds it visits each program, reads its counters and writes them down. **Grafana** draws them.',
@@ -221,6 +222,7 @@ export const SEVEN = [
     title: 'Why is the average not enough?',
     problem:
       'Your dashboard says that a page takes 90 milliseconds on average. Support has thirty emails about pages that take ten seconds.',
+    short: 'An average hides the people who have a bad time. Percentiles count them.',
     is: [
       'Both are true. The average mixes a great many fast visits with a few terrible ones, and the result describes neither.',
       'So line up all visits from the fastest to the slowest, and look at certain places in the line. In the middle stands the **median**. Of 100 visitors, the 99th has a worse time than almost everybody. Their time is the **99th percentile**, or p99.',
@@ -352,6 +354,7 @@ export const SEVEN = [
     name: 'Logs and traces',
     title: 'The graph says “broken”. Now what?',
     problem: 'You can see that one request in ten fails since 14:02. A number cannot tell you why.',
+    short: 'Metrics say that something is wrong, traces say where, and logs say what exactly.',
     is: [
       'There are three ways to look, and each answers another question. **Metrics**: is something wrong, and since when? **Traces**: where, in which of the programs? **Logs**: what exactly happened?',
       'Together they are often called **observability**. The skill lies in the order: from the large picture to a single line.',
@@ -487,6 +490,7 @@ export const SEVEN = [
     title: 'How good is good enough, and when do you wake somebody?',
     problem:
       'Your phone rang 14 times last night. Not once was a visitor affected. On the fifteenth, you will not look.',
+    short: 'Agree on how good is good enough. Then wake somebody only when the rest is being used up quickly.',
     is: [
       'First agree on a promise: “99.9% of requests are good, over 30 days”. That is an **SLO**. The other 0.1% is not a failure. It is your **error budget**: you may spend it on risks, on releases, on experiments.',
       'Then wake a person only if that budget is being used up quickly. Not because a computer is busy. This way of thinking has a name: **site reliability engineering**, SRE.',

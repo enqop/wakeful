@@ -55,7 +55,15 @@ export class Chart {
     this.ro = new ResizeObserver(() => this.render());
     this.ro.observe(this.svg);
     this.svg.addEventListener('pointermove', (e) => {
-      if (this.down) this.pen(e);
+      if (this.wait) {
+        // A finger that goes up or down wants to move the page. The browser takes over then.
+        const [x, y] = [Math.abs(e.clientX - this.wait.clientX), Math.abs(e.clientY - this.wait.clientY)];
+        if (x < 6 || x < y) return;
+        const from = this.wait;
+        this.wait = null;
+        this.begin(from);
+        this.pen(e);
+      } else if (this.down) this.pen(e);
       else this.point(e);
     });
     this.svg.addEventListener('pointerleave', () => {
@@ -66,23 +74,34 @@ export class Chart {
         this.point(e);
         return;
       }
-      e.preventDefault();
-      this.svg.setPointerCapture(e.pointerId);
-      this.down = true;
-      this.lastCol = null;
-      this.guess ??= Array(COLS + 1).fill(null);
-      this.pen(e);
+      if (e.pointerType === 'touch') this.wait = e;
+      else {
+        e.preventDefault();
+        this.begin(e);
+      }
     });
     const up = () => {
+      if (this.wait) this.wait = null;
       if (!this.down) return;
       this.down = false;
       this.settle();
     };
-    this.svg.addEventListener('pointerup', up);
+    this.svg.addEventListener('pointerup', (e) => {
+      if (this.wait) this.begin(e); // a tap puts a point there
+      up();
+    });
     this.svg.addEventListener('pointercancel', up);
   }
   destroy() {
     this.ro.disconnect();
+  }
+  begin(e) {
+    this.wait = null;
+    this.svg.setPointerCapture(e.pointerId);
+    this.down = true;
+    this.lastCol = null;
+    this.guess ??= Array(COLS + 1).fill(null);
+    this.pen(e);
   }
 
   set(series) {
@@ -372,53 +391,4 @@ export class Chart {
       ),
     );
   }
-}
-
-/** How close was the pencil to the ink? Judges the level and the shape separately. */
-export function judge(guess, truth, max, min = 0) {
-  const n = Math.min(guess.length, truth.length);
-  const span = max - min;
-  let err = 0;
-  let ma = 0;
-  let mb = 0;
-  let hi = -Infinity;
-  let lo = Infinity;
-  for (let i = 0; i < n; i++) {
-    const y = Math.min(max, truth[i]);
-    err += Math.abs(guess[i] - y);
-    ma += guess[i];
-    mb += y;
-    hi = Math.max(hi, y);
-    lo = Math.min(lo, y);
-  }
-  err /= n * span;
-  ma /= n;
-  mb /= n;
-  let sab = 0;
-  let sa = 0;
-  let sb = 0;
-  for (let i = 0; i < n; i++) {
-    const a = guess[i] - ma;
-    const b = Math.min(max, truth[i]) - mb;
-    sab += a * b;
-    sa += a * a;
-    sb += b * b;
-  }
-  const flat = (hi - lo) / span < 0.12;
-  const shape = flat ? (Math.sqrt(sa / n) / span < 0.08 ? 1 : 0) : sa < 1e-12 ? 0 : sab / Math.sqrt(sa * sb);
-  return {
-    err,
-    shape,
-    right: err < 0.12 || (err < 0.2 && shape > 0.8),
-    word:
-      err < 0.07
-        ? 'Very close'
-        : err < 0.12
-          ? 'Close'
-          : shape > 0.75
-            ? 'The right shape, the wrong size'
-            : err < 0.2
-              ? 'Roughly the right level, a different shape'
-              : 'Not what happened',
-  };
 }

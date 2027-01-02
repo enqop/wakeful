@@ -1,7 +1,7 @@
 // What you predicted, how sure you were, and what is due for another look.
 
 import { useState } from 'react';
-import { firsts as firstTries, overconfidence } from '../../content/book.js';
+import { firsts as firstTries, TRUST, trust } from '../../content/book.js';
 import { EXPERIMENTS, experiment, INCIDENTS, incident, LESSONS, lesson } from '../kit/content';
 import {
   ActionButton,
@@ -23,7 +23,7 @@ import {
   Textarea,
   toast,
 } from '../kit/design';
-import { Review, waiting } from '../kit/review';
+import { Review, waiting } from '../kit/due';
 import { Band, copy, Lead, Opening, Row, useBook } from '../kit/ui';
 import * as store from '../store.js';
 
@@ -73,9 +73,23 @@ function Dial({ of: cal }: { of: Cal }) {
   );
 }
 
+/** The questions that are due when the page opens. They stay while you answer them. */
+function Due() {
+  const [due] = useState(waiting);
+  if (!due) return null;
+  return (
+    <Band tone="desk">
+      <h2 className="type-title">{due === 1 ? 'One question is due again' : `${due} questions are due again`}</h2>
+      <p className="text mt-3 mb-7">
+        You answered these a while ago. Answering from memory, just as it starts to fade, is what makes it stay.
+      </p>
+      <Review />
+    </Band>
+  );
+}
+
 export function LogbookPage() {
   const b = useBook();
-  const [due] = useState(waiting);
   const [paste, setPaste] = useState('');
   const [wrong, setWrong] = useState('');
   const cal = store.calibration() as Cal;
@@ -85,7 +99,6 @@ export function LogbookPage() {
   const said = Object.entries(b.said || {}).filter(([id]) => lesson(id));
   const n = cal.reduce((s, c) => s + c.n, 0);
   const closed = new Set(b.incidents.filter((x) => x.healed).map((x) => x.id)).size;
-  const over = overconfidence(cal as never) as number | null;
   const rows = [
     ...taught.map((l) => {
       const q = b.quiz[`learn-${l.id}`];
@@ -131,29 +144,14 @@ export function LogbookPage() {
           <Lead>Every prediction you make is written down here, with how sure you were. It fills up as you go.</Lead>
         )}
       </Opening>
-      {due > 0 && (
-        <Band tone="desk">
-          <h2 className="type-title">{due === 1 ? 'One question is due again' : `${due} questions are due again`}</h2>
-          <p className="text mt-3 mb-7">
-            You answered these a while ago. Answering from memory, just as it starts to fade, is what makes it stay.
-          </p>
-          <Review />
-        </Band>
-      )}
+      {/* Erasing the logbook, or adding another one, makes this list again. */}
+      <Due key={store.turn()} />
       {n > 0 && (
         <Band>
           <div className="two items-center [--left:6fr] [--right:5fr]">
             <div className="grid gap-4">
               <h2 className="type-title">Do you know what you know?</h2>
-              <p className="text">
-                {over === null
-                  ? 'After about five predictions, this shows whether you know what you know.'
-                  : over > 0.12
-                    ? 'You are surer than you should be. In an incident, that is what makes people restart the wrong thing.'
-                    : over < -0.12
-                      ? 'You know more than you give yourself credit for. Say it aloud sooner.'
-                      : 'When you say you are sure, you can be believed. That is rarer than knowing the answers.'}
-              </p>
+              <p className="text">{TRUST[trust(cal as never) as keyof typeof TRUST]}</p>
               <p className="type-small max-w-[60ch] text-muted-foreground">
                 On the diagonal, 75% sure means right three times in four. Below it you were too sure, above it too
                 modest. The number in each dot is how many answers it stands for: predictions, incidents and questions

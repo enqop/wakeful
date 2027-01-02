@@ -21,6 +21,7 @@ export const EIGHT = [
     title: 'Your phone rings. What do you do first?',
     problem:
       'It is 14:02. Your phone says that visitors get errors. Your heart beats faster, and your fingers want to restart something.',
+    short: 'See, stop, find, repair. End the harm first, and look for the cause afterwards.',
     is: [
       'An **incident** means: users are affected, and people are working on it. There is an order that works, and it is nearly always the same: **see, stop, find, repair**.',
       'See: who is affected, and since when? Stop: end the harm, even if you do not know the cause yet. Usually by taking back the last change. Only then find out why. The order matters because visitors do not need an explanation. They need a page.',
@@ -197,6 +198,7 @@ export const EIGHT = [
     name: 'Postmortems',
     title: 'It is over. How do you keep it from coming back?',
     problem: 'Three months later the same thing happens again. Somebody says: “Didn’t we have this before?”',
+    short: 'Do not ask who made the mistake. Ask why the system let it become an outage, and change that.',
     is: [
       'After an incident you write down what happened: a **postmortem**. Not to find a guilty person. To find out why it made sense at the time, and what you will change in the **system**.',
       '“Dana made a mistake” leads nowhere: the next person will make it too. “A broken button could reach all visitors at once, and nothing stopped it” leads to a canary.',

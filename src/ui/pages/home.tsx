@@ -1,13 +1,15 @@
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { narrate } from '../../content/narrate.js';
+import { mmss } from '../draw/chart.js';
 import { moodOf } from '../draw/frame.js';
-import { EXPERIMENTS, INCIDENTS, type Incident, LESSONS, PARTS, STAGES } from '../kit/content';
+import { EXPERIMENTS, type Call, INCIDENTS, incident, LESSONS, PARTS, STAGES } from '../kit/content';
 import { Button, ButtonLink, cn } from '../kit/design';
-import { waiting } from '../kit/review';
+import { waiting } from '../kit/due';
 import { Band, Lead, Bird, type Mood, Mount, Out, place, Row, setMood, useNarrow } from '../kit/ui';
 import { rich, Say, Words } from '../kit/words';
 import { newLive, Trips, useAlarms, useBoard, useLive } from '../kit/world';
+import * as store from '../store.js';
 import { begun, here } from './learn';
 import { Pagers } from './lists';
 
@@ -35,7 +37,7 @@ const SKILLS = [
 ];
 const THREE = ['nobody-can-buy', 'provider-says-fixed', 'very-quiet'].map((id) =>
   INCIDENTS.find((i) => i.id === id),
-) as Incident[];
+) as Call[];
 
 const Bar = ({ label, v, strong }: { label: string; v: number; strong?: boolean }) => (
   <div className={cn('bar1', strong && 'on')}>
@@ -71,6 +73,12 @@ export function HomePage() {
   const some = begun();
   const [due] = useState(waiting);
   const next = place(here());
+  const [open] = useState(() =>
+    (store.unfinished() as { id: string; t: number; paged: number }[])
+      .filter((s) => incident(s.id) && s.t > s.paged)
+      .slice(0, 2),
+  );
+  const back = open.length > 0 || due > 0 || some;
   // On a phone the words belong next to the buttons, because the board is below the screen.
   const narrow = useNarrow(700);
   const telling = (
@@ -89,33 +97,60 @@ export function HomePage() {
         {put(
           'head',
           <div className="enter-list grid gap-4 pb-2">
-            <h1 className="type-title max-w-[19ch]">Learn how real systems work, from the very beginning</h1>
-            <Lead>
-              Docker, Kubernetes, AWS, Terraform and the rest, explained from zero. You see each idea, change it, and
-              break it.
-            </Lead>
+            <h1 className="type-display max-w-[22ch] [--size-display:clamp(2.5rem,1.5rem+2.5vw,3.5rem)]">
+              Learn how real systems work, from the very beginning
+            </h1>
+            {back ? (
+              <div className="surface grid max-w-2xl gap-3 px-5 py-4">
+                <h2 className="type-subheading">Welcome back</h2>
+                <ul className="grid gap-2">
+                  {open.map((x) => (
+                    <li key={x.id}>
+                      You are in the middle of an incident:{' '}
+                      <a className="link" href={`#incident-${x.id}`}>
+                        {incident(x.id)?.title}
+                      </a>
+                      . {mmss(x.t - x.paged)} since the page, and it waits for you.
+                    </li>
+                  ))}
+                  {due > 0 && (
+                    <li>
+                      <a className="link" href="#learn">
+                        {due === 1 ? 'One question' : `${Math.min(3, due)} questions`} from last time
+                      </a>
+                      . It takes a minute.
+                    </li>
+                  )}
+                  {some && next && !open.some((x) => next.href === `#incident-${x.id}`) && (
+                    <li>
+                      Next on the path:{' '}
+                      <a className="link" href={next.href}>
+                        {next.name}
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            ) : (
+              <Lead>
+                Docker, Kubernetes, AWS, Terraform and the rest, explained from zero. You see each idea, change it, and
+                break it.
+              </Lead>
+            )}
             <Row>
               <ButtonLink
                 size="lg"
                 href={next?.href ?? '#learn'}
                 className="h-auto min-h-[calc(var(--control-height)*1.2)] shrink whitespace-normal py-2"
               >
-                {some ? `Carry on: ${next?.name}` : 'Start from the beginning'}
+                {some ? 'Carry on' : 'Start from the beginning'}
                 <ArrowRight />
               </ButtonLink>
               <ButtonLink size="lg" variant="outline" href={some ? '#learn' : '#map'}>
                 {some ? 'The whole path' : 'See how it all connects'}
               </ButtonLink>
             </Row>
-            {due > 0 && (
-              <p>
-                <a className="link" href="#learn">
-                  {due === 1 ? 'One question from last time is' : `${Math.min(3, due)} questions from last time are`}{' '}
-                  waiting
-                </a>
-                . It takes a minute.
-              </p>
-            )}
+            <p className="type-label mt-1">A pretend ticket shop, running live. Press a red button.</p>
           </div>,
         )}
         {put(

@@ -1,6 +1,6 @@
 // The whole system with every switch exposed, and no question asked.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { narrate } from '../../content/narrate.js';
 import { slice } from '../../engine/index.js';
 import { clock } from '../../shell/format.js';
@@ -31,10 +31,9 @@ export function SandboxPage() {
   const [part, pick] = useState<string | null>(null);
   const [speed, setSpeed] = useState<number>(2);
   const [door, setDoor] = useState<string>('');
-  const { board, put } = useBoard({
+  const { board } = useBoard({
     onpick: (k) => pick((was) => (was === k ? null : k)),
     reveal: true,
-    places: ['head', 'controls'],
   });
   const [term] = useState(
     () =>
@@ -53,10 +52,17 @@ export function SandboxPage() {
     ] as const;
     return { of, destroy: () => of.forEach(([, c]) => c.destroy()) };
   });
+  // The sentence changes every two seconds at most, so that it can be read.
+  const [now, say] = useState(() => narrate(live.w, live.f) as string);
+  const said = useRef(0);
   useLive(live, (f, w) => {
     board.update(f);
     alarms.update(f);
     setMood(moodOf(f) as Mood);
+    if (w.t - said.current >= 4 || w.t < said.current) {
+      said.current = w.t;
+      say(narrate(w, f) as string);
+    }
     const from = Math.max(-60, w.t - SPAN + 10);
     for (const [key, c] of charts.of) {
       const data = slice(w, key, from, w.t);
@@ -66,56 +72,59 @@ export function SandboxPage() {
     }
   });
   useEffect(() => () => setMood('calm'), []);
+  // On a phone the red buttons come first, and the clock after them.
   const narrow = useNarrow(700);
-  const trips = <Trips of={Object.keys(TRIPS)} live={live} className="mt-5 lg:grid-cols-4" />;
+  const bar = (
+    <div className="sbar max-sm:mb-4! sm:mb-0!">
+      <b className="clk">{clock(live.w.t)}</b>
+      <Seg
+        label="Speed of time"
+        options={SPEEDS}
+        value={speed}
+        onPick={(v) => {
+          setSpeed(v);
+          live.pace(v);
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="type-label">In front of web</span>
+        <Seg
+          label="What stands in front of web"
+          options={DOORS}
+          value={door}
+          onPick={(v) => {
+            setDoor(v);
+            live.act({ do: 'door', engine: v || null });
+          }}
+        />
+      </div>
+      <Button
+        variant="outline"
+        onClick={() => {
+          setDoor('');
+          live.reset();
+        }}
+      >
+        Start over
+      </Button>
+    </div>
+  );
   return (
     <Words>
       <Band tone="wall">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+          <h1 className="type-title">Sandbox</h1>
+          {!narrow && bar}
+        </div>{' '}
+        <p className="text mb-4">
+          A pretend ticket shop, running live. Break something, and watch it travel along the pipes.
+        </p>
+        <Trips of={Object.keys(TRIPS)} live={live} className="lg:grid-cols-4" />
+        <p className="tellnow mb-4! max-w-[110ch]! lg:min-h-[2.9em]!">{now}</p>
+        {narrow && bar}
         <Mount node={alarms.el} />
-        <div className="sbar">
-          <b className="clk">{clock(live.w.t)}</b>
-          <Seg
-            label="Speed of time"
-            options={SPEEDS}
-            value={speed}
-            onPick={(v) => {
-              setSpeed(v);
-              live.pace(v);
-            }}
-          />
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="type-label">In front of web</span>
-            <Seg
-              label="What stands in front of web"
-              options={DOORS}
-              value={door}
-              onPick={(v) => {
-                setDoor(v);
-                live.act({ do: 'door', engine: v || null });
-              }}
-            />
-          </div>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setDoor('');
-              live.reset();
-            }}
-          >
-            Start over
-          </Button>
-        </div>
         <Mount node={board.root} />
-        {put(
-          'head',
-          <>
-            <h1 className="type-title">Sandbox</h1>
-            <p className="tellnow">{narrate(live.w, live.f) as string}</p>
-          </>,
-        )}
-        {put('controls', narrow && trips)}
         <PartCard part={part} close={() => pick(null)} run={(c) => term.run(c)} />
-        {!narrow && trips}
       </Band>
       <Band tone="desk">
         <div className="sgrid">

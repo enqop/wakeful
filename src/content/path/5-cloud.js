@@ -11,6 +11,8 @@ export const FIVE = [
     title: 'What is AWS?',
     problem:
       'A famous band announces a tour. You need three more computers today and none next week. Buying them takes a month.',
+    short:
+      'In the cloud you rent computers and services for minutes or years, and you choose how much of the work you keep.',
     is: [
       '**AWS**, Amazon Web Services, rents out computers, databases, storage and networks in its data centres. You ask through a web page or a command, have it in minutes, and pay for as long as you use it. This is called **the cloud**. Google Cloud and Microsoft Azure do the same.',
       'You can rent at different depths. A bare computer, and you do the rest. Or a database that is already installed, backed up and repaired by somebody else.',
@@ -229,6 +231,7 @@ export const FIVE = [
     title: 'Where do the computers stand, and who can reach them?',
     problem:
       'You rented a database and three computers. On the first night, somebody from the internet tries 40,000 passwords on the database.',
+    short: 'Spread the copies over several zones, and let nobody in who has no reason to come.',
     is: [
       'AWS has **regions** all over the world. Each region has several **zones**: separate data centres, close to each other, with their own power. Spread over zones, and one of them can burn down.',
       'Inside a region you get your own private network, a **VPC**. You decide which parts can be reached from the internet. A **security group** is a list on each door: who may come in, at which port. **IAM** decides which people and programs may change any of this.',
@@ -436,6 +439,8 @@ export const FIVE = [
     title: 'What is Terraform?',
     problem:
       'Somebody clicked your AWS setup together a year ago and has left. Nobody knows exactly what is there, or how to build it again.',
+    short:
+      'You write down what should exist. Terraform shows the difference to what does exist, and changes it when you agree.',
     is: [
       'With **Terraform** you write in files which computers, databases and networks you want. It compares the files with what exists, shows you the difference, and changes it when you agree.',
       'You know this idea already. Kubernetes keeps comparing all the time. Terraform compares when you ask it to. The files can be read, reviewed and used again: **infrastructure as code**.',

@@ -10,6 +10,8 @@ export const FOUR = [
     title: 'Why is one shop made of four programs?',
     problem:
       'The shop has grown to forty people. A mistake in the ticket emails takes down the whole site, because it is all one program.',
+    short:
+      'Small services can be changed and repaired alone. The price is a network between them that can be slow or gone.',
     is: [
       'So it is cut into pieces that run on their own. At Nightjar there are four: **web** builds pages, **catalog** knows the events, **checkout** sells, **worker** sends the emails. This style is called **microservices**.',
       'Each can be changed, copied and repaired alone. The price: what used to be a call inside one program is now a request over the network, and a network can be slow or gone.',
@@ -213,6 +215,8 @@ export const FOUR = [
     title: 'What is a cache?',
     problem:
       'Three hundred people a second look at the same concert. Each time, the database works out the same answer again. It is getting tired.',
+    short:
+      'A cache answers most questions, so the database only has to be big enough for the rest. Until the cache is empty.',
     is: [
       'A **cache** remembers answers for a short while. Ask it first. If it knows, the database is left in peace. If not, ask the database and tell the cache.',
       'It is fast because it is forgetful: everything lives in memory, and may be gone or out of date at any moment. **Redis** is a program that is often used for this.',
@@ -482,6 +486,7 @@ async function load(id) {
     title: 'What is a queue?',
     problem:
       'After each purchase the shop sends an email. The email company is slow today, and every buyer stares at a spinning wheel.',
+    short: 'A queue turns a rush into a longer line instead of an error. Nobody sees that line unless you watch it.',
     is: [
       'Not everything has to be done while somebody waits. checkout writes a note, “email this ticket”, puts it in a **queue**, and says thank you. A **worker** takes the notes one by one.',
       'The two no longer have to work at the same time or at the same speed. A sudden rush becomes a longer line instead of an error.',

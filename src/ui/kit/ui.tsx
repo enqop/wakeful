@@ -152,7 +152,11 @@ export const SURE = [
   [95, 'Certain'],
 ] as const;
 
-/** Answers to pick from. With `right` set, it shows which one it was. */
+/**
+ * Answers to pick from. With `right` set, it shows which one it was. A pick is final, so the arrow
+ * keys only move through the answers, and Enter, the space bar or a press decides. With `open`,
+ * nothing is final yet, and every move is a pick.
+ */
 export function Answers({
   label,
   options,
@@ -160,6 +164,7 @@ export function Answers({
   onPick,
   right,
   word = 'The better answer',
+  open = false,
 }: {
   label: string;
   options: string[];
@@ -167,32 +172,78 @@ export function Answers({
   onPick: (i: number) => void;
   right?: number;
   word?: string;
+  open?: boolean;
 }) {
   const over = right !== undefined;
+  const [at, move] = useState<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const arrows = useRef(false);
+  const said = useRef(false);
+  const decide = (i: number) => {
+    if (over || said.current) return;
+    said.current = !open;
+    onPick(i);
+  };
+  /** Which answer an event is about. */
+  const of = (e: { target: EventTarget }, what: string) => {
+    const el = (e.target as Element).closest(what);
+    return el ? [...(box.current?.querySelectorAll(what) ?? [])].indexOf(el) : -1;
+  };
   return (
-    <RadioGroup
-      variant="card"
-      label={bare(label)}
-      hideLabel
-      readOnly={over}
-      className="gap-2"
-      value={picked === null ? '' : String(picked)}
-      onValueChange={(v) => {
-        if (!over) onPick(+v);
+    // livery-allow clickable: only listens to what happens in the answers below it
+    <div
+      ref={box}
+      className="grid gap-2"
+      onKeyDownCapture={(e) => {
+        if (over || open) return;
+        if (e.key.startsWith('Arrow')) {
+          arrows.current = true;
+          setTimeout(() => {
+            arrows.current = false;
+          }, 60);
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          const i = of(e, '[role=radio]');
+          if (i < 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+          decide(i);
+        }
       }}
-      items={options.map((o, i) => ({
-        value: String(i),
-        label: bare(o),
-        trailing: !over ? undefined : i === right ? (
-          <Badge tone="success">
-            <Check />
-            {i === picked ? 'Your answer, and right' : word}
-          </Badge>
-        ) : i === picked ? (
-          <Badge>Your answer</Badge>
-        ) : undefined,
-      }))}
-    />
+      onClick={(e) => {
+        // The one the arrow keys stopped at is selected already, so pressing it changes nothing.
+        if (!open && !arrows.current && at !== null && of(e, 'label') === at) decide(at);
+      }}
+    >
+      <RadioGroup
+        variant="card"
+        label={bare(label)}
+        hideLabel
+        readOnly={over}
+        className="gap-2"
+        value={String(picked ?? at ?? '')}
+        onValueChange={(v) => {
+          if (arrows.current) move(+v);
+          else decide(+v);
+        }}
+        items={options.map((o, i) => ({
+          value: String(i),
+          label: bare(o),
+          trailing: !over ? undefined : i === right ? (
+            <Badge tone="success">
+              <Check />
+              {i === picked ? 'Your answer, and right' : word}
+            </Badge>
+          ) : i === picked ? (
+            <Badge>Your answer</Badge>
+          ) : undefined,
+        }))}
+      />
+      {!open && (
+        <p role="status" className={cn('type-small text-muted-foreground', (over || at === null) && 'sr-only')}>
+          {!over && at !== null && 'Press Enter to give this answer.'}
+        </p>
+      )}
+    </div>
   );
 }
 

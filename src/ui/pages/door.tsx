@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { DIALECTS } from '../../content/dialects.js';
 import { ACCIDENTS as accidents, CHAPTER, INTENTS, OBEYS, RULES, specFor, TRY, WHICH } from '../../content/door.js';
 import { parseRule, resolve } from '../../engine/index.js';
-import { type Experiment, experiment, incident } from '../kit/content';
+import { type Try, experiment, incident } from '../kit/content';
 import {
   Badge,
   Button,
@@ -451,9 +451,9 @@ export function DoorPage() {
         <div className="two [--left:7fr] [--right:5fr]">
           <ul>
             {(CHAPTER as string[]).map((id) => {
-              const e = experiment(id) as Experiment;
+              const e = experiment(id) as Try;
               return (
-                <Go key={id} href={`#${id}`} icon={<KindIcon of={e.predict.type} />}>
+                <Go key={id} href={`#${id}`} icon={<KindIcon of={e.type} />}>
                   {e.title}
                 </Go>
               );

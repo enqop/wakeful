@@ -12,7 +12,7 @@ const HELP = `${bold('Wakeful')}, a production system you are allowed to break.
 
   wakeful start                         open it in your browser. New to all this? Begin there.
   wakeful list                          the whole path, and what you have done
-  wakeful learn [lesson]                a lesson, without its pictures
+  wakeful learn [lesson] [--answer 1,3] a lesson, without its pictures, and its questions
 
 Incidents
   wakeful page [name] [--level 1-4]     get paged, here in the terminal
@@ -34,7 +34,7 @@ Experiments
   wakeful log [--json]                  your logbook: how often were you right when you were sure?
 
 Free play
-  wakeful sim <name|file.json|-> [--set knob=value] [--keys a,b] [--every 30]
+  wakeful sim <name|file.json|-> [--set knob=value]… [--keys a,b] [--every 30] [--secs 600]
                                         run any scenario and read any number (docs/scenarios.md)
   wakeful check <file.json>             is the incident you wrote fair?
   wakeful lab [name]                    the same ideas with real processes on your own machine`;
@@ -102,7 +102,7 @@ const KNOWN = {
   look: ['json', 'typed'],
   over: ['json', 'give-up'],
   list: JSON_ONLY,
-  learn: JSON_ONLY,
+  learn: ['json', 'answer'],
   show: JSON_ONLY,
   log: JSON_ONLY,
   try: ['answer', 'sure', 'set'],

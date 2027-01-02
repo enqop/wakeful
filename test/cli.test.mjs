@@ -10,6 +10,9 @@ import { INCIDENTS, incident } from '../src/content/incidents.js';
 import { Session } from '../src/content/session.js';
 import { fill, play } from '../src/content/desk.js';
 import { fresh, merge, calibration, overconfidence } from '../src/content/book.js';
+import { EXPERIMENTS, defaults } from '../src/content/experiments.js';
+import { lesson } from '../src/content/path.js';
+import { mistakes } from '../src/cli/scenario.js';
 import { ACTIONS, defaultInfra, defaultValues, slice } from '../src/engine/index.js';
 
 const bin = new URL('../bin/wakeful.mjs', import.meta.url).pathname;
@@ -77,6 +80,70 @@ test('the path can be read in the terminal, and it knows where you are', () => {
   assert.equal(l.id, 'docker');
   const all = JSON.parse(wakeful('list', '--json'));
   assert.equal(all.path.length, 11);
+});
+
+test('a lesson that was read and answered in the terminal counts', () => {
+  const { wakeful } = desk();
+  const { questions } = JSON.parse(wakeful('learn', 'server', '--json'));
+  const right = questions.map((q) => {
+    const c = lesson('server').check.find((x) => x.q === q.q);
+    return c.a + 1;
+  });
+  assert.match(wakeful('learn', 'server', '--answer', '7'), /^FAILED[\s\S]*has 2 questions/);
+  assert.match(wakeful('learn', 'server', '--answer', right.join()), /All right[\s\S]*Next: [\s\S]*learn network/);
+  const path = JSON.parse(wakeful('list', '--json')).path;
+  assert.deepEqual([path[0].items[0].done, path[0].items[0].right], [true, true]);
+  // Without a name it goes on with the next one.
+  assert.match(wakeful('learn'), /How does a request find your computer/);
+});
+
+test('a scenario with a mistake in it says which, and always ends', () => {
+  const { wakeful, home } = desk();
+  const f = join(home, 'wrong.json');
+  const says = (scn, what) => {
+    writeFileSync(f, JSON.stringify(scn));
+    const out = wakeful('sim', f);
+    assert.match(out, what);
+    assert.doesNotMatch(out, /\n\s+at |NaN|undefined/, out);
+  };
+  says([], /A scenario is an object/);
+  says({ events: [{ at: 1, do: 'surge' }] }, /"surge": "x" has to be a number/);
+  says({ events: [{ do: 'flush' }] }, /"at" has to be a whole number/);
+  says({ events: [{ at: 1, do: 'set', app: 'web', patch: { replicas: 'six' } }] }, /web\.replicas has to be a number/);
+  says({ setup: [{ do: 'config', apps: { web: { colour: 1 } } }] }, /web has no setting "colour"/);
+  says({ events: [{ at: 1, do: 'patch', path: 'a.b.c', val: 1 }] }, /a part that does not exist/);
+  says({ events: [{ at: 1, do: 'patch', path: 'db.slow', val: 'x' }] }, /is not a number in this run/);
+  for (const every of ['0', '-1', 'x'])
+    assert.match(wakeful('sim', 'knee', '--every', every), /--every is a whole number/);
+  assert.match(wakeful('sim', 'knee', '--set', 'pods=many'), /does not fit the knob pods/);
+  assert.match(wakeful('sim', 'knee', '--set', 'pods=8', '--set', 'colour=1'), /"colour" is not a knob/);
+  for (const i of INCIDENTS) assert.deepEqual(mistakes(i.scn), [], i.id);
+  for (const e of EXPERIMENTS) assert.deepEqual(mistakes(e.scn(defaults(e))), [], e.id);
+});
+
+test('quotes survive the way through the shell, and an old incident waits', () => {
+  const { wakeful, home } = desk();
+  wakeful('page', 'nobody-can-buy');
+  wakeful('do', 'git', 'revert', 'HEAD~1');
+  const f = join(home, 'incident.json');
+  wakeful('do', 'git', 'commit', '-m', 'two words');
+  const s = JSON.parse(readFileSync(f, 'utf8'));
+  assert.equal(s.typed.at(-1)[1], 'git commit -m "two words"');
+  writeFileSync(f, JSON.stringify({ ...s, at: s.at - 5 * 3600e3 }));
+  assert.match(wakeful('look'), /^FAILED[\s\S]*resume/);
+  assert.match(wakeful('page', 'very-quiet'), /^FAILED[\s\S]*still in/);
+  assert.match(wakeful('resume'), /since the page/);
+  assert.match(wakeful('look'), /^14:/);
+  writeFileSync(f, JSON.stringify({ ...s, acts: [{ at: 1, do: 'magic' }] }));
+  assert.match(wakeful('look'), /^FAILED[\s\S]*damaged/);
+});
+
+test('a damaged logbook is put aside, not written over', () => {
+  const { wakeful, home } = desk();
+  writeFileSync(join(home, 'logbook.json'), '{"v":1,"preds":[');
+  assert.match(wakeful('try', 'three-tries', '--answer', '9', '--sure', '95'), /surprised you/);
+  assert.equal(readFileSync(join(home, 'logbook.json.broken'), 'utf8'), '{"v":1,"preds":[');
+  assert.equal(JSON.parse(wakeful('log', '--json')).predictions.length, 1);
 });
 
 test('the outcome of an experiment is withheld until there is a prediction', () => {

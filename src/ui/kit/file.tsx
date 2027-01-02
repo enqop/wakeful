@@ -87,7 +87,7 @@ function FileView({
       </div>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: lets keyboard users scroll */}
       <div className="max-h-[33rem] overflow-auto" tabIndex={0} role="group" aria-label={file}>
-        <ol className="code2" ref={list}>
+        <ol className="code2" ref={list} data-prose={/\.(md|txt)$/.test(file) || undefined}>
           {rows.map((row, i) => (
             // livery-allow clickable: the number of the line is a button, the rest only makes it a bigger target
             <li

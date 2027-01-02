@@ -57,7 +57,9 @@ export function review(book, id, right, { now = Date.now(), conf } = {}) {
  * The missed ones come back tomorrow. If there were none, one of them comes back anyway.
  */
 export function answered(book, key, rights, passed = rights.every(Boolean), now = Date.now()) {
-  book.quiz[key] = { at: now, right: passed };
+  // Who has passed the check of a stage has passed it. Trying again cannot take that away.
+  const kept = key.startsWith('check-') && book.quiz[key]?.right === true;
+  book.quiz[key] = { at: now, right: passed || kept };
   const missed = rights.flatMap((ok, i) => (ok ? [] : [i]));
   for (const i of missed.length ? missed : [key.length % rights.length])
     review(book, `${key}/${i}`, rights[i], { now });
@@ -108,9 +110,42 @@ export function overconfidence(cal) {
   const n = cal.reduce((s, c) => s + c.n, 0);
   return n < 5 ? null : cal.reduce((s, c) => s + (c.conf / 100) * c.n - c.right, 0) / n;
 }
+/**
+ * What that means in words. Being wrong when sure and right when guessing add up to nothing on
+ * average, so the answers given with confidence and the others are looked at on their own.
+ */
+export function trust(cal) {
+  const over = overconfidence(cal);
+  if (over === null) return 'early';
+  const gap = (xs) => {
+    const n = xs.reduce((s, c) => s + c.n, 0);
+    return n < 2 ? 0 : xs.reduce((s, c) => s + (c.conf / 100) * c.n - c.right, 0) / n;
+  };
+  const sure = cal.filter((c) => c.conf > 60);
+  const [high, low] = [gap(sure), gap(cal.filter((c) => c.conf <= 60))];
+  if (high > 0.2 && low < -0.2) return 'mixed';
+  if (high > 0.2 || over > 0.12) return 'over';
+  if (low < -0.2 || over < -0.12) return 'modest';
+  return sure.reduce((s, c) => s + c.n, 0) >= 3 ? 'good' : 'careful';
+}
+export const TRUST = {
+  early: 'After about five predictions, this shows whether you know what you know.',
+  over: 'You are surer than you should be. In an incident, that is what makes people restart the wrong thing.',
+  modest: 'You know more than you give yourself credit for. Say it aloud sooner.',
+  mixed:
+    'How sure you feel says little so far. You were wrong when you were sure, and right when you were guessing. Before you say “certain”, name what would prove you wrong.',
+  good: 'When you say you are sure, you can be believed. That is rarer than knowing the answers.',
+  careful: 'How sure you are fits how often you are right. You have hardly ever said “certain” yet, so try it.',
+};
 
 // The incident you are in, as src/content/session.js saves it.
 export const isSession = (s) =>
-  s?.v === 1 && typeof s.id === 'string' && Number.isFinite(s.t) && Array.isArray(s.acts) && Array.isArray(s.typed);
+  s?.v === 1 &&
+  typeof s.id === 'string' &&
+  Number.isFinite(s.t) &&
+  Number.isFinite(s.at) &&
+  Array.isArray(s.typed) &&
+  Array.isArray(s.acts) &&
+  s.acts.every((a) => Number.isFinite(a?.at) && typeof a.do === 'string');
 /** Is anybody still in it? An incident nobody has touched for two hours is not running any more. */
 export const running = (s, now = Date.now()) => isSession(s) && !s.over && now - s.at < 2 * 3600e3;

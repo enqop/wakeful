@@ -70,7 +70,7 @@ export const TRIPS: Record<string, Switch> = {
     act: (w) => ({ do: 'pay', slow: w.pay.slow > 1 ? 1 : 45 }),
     on: (w) => w.pay.slow > 1,
   },
-  flush: { name: 'Empty the cache', sub: 'redis-cli flushall', act: () => ({ do: 'flush' }) },
+  flush: { name: 'Empty the cache', sub: 'every copy in it is gone', act: () => ({ do: 'flush' }) },
   surge: {
     name: 'Sell a big show',
     sub: '4 times the visitors',

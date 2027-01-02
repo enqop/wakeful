@@ -20,7 +20,10 @@ import {
 import { quantile, noise } from '../engine/math.js';
 import { age, table, clock, pct, ms, DB_HOST, DB_IP, podIp, errorLine } from './format.js';
 import { FILE, showDoor, doorDiff, doorEdit, doorCurl } from './door.js';
-import { kubectl, argocd, helm, KEY_OF, parseVal, flagOf, has } from './kube.js';
+import { integer, parse } from './args.js';
+import { kubectl, argocd, helm, KEY_OF } from './kube.js';
+import { fits, setting } from './limits.js';
+import { split, through, wordsOf } from './pipes.js';
 
 export { clock, age, pct, ms, errorLine } from './format.js';
 
@@ -83,20 +86,41 @@ function git(w, args) {
     ].join('\n');
   }
   if (sub === 'log') {
-    const n = parseInt((args.find((a) => /^-n?\d+$/.test(a)) || '-10').replace(/\D/g, ''), 10);
+    const { pos, flags, rest } = parse(
+      args.map((a) => a.replace(/^-(\d+)$/, '-n$1')),
+      { 'max-count': 'value', patch: 'switch', oneline: 'switch', author: 'value', stat: 'switch' },
+      'git log',
+      { n: 'max-count', p: 'patch', u: 'patch' },
+    );
+    const n = flags['max-count'] === undefined ? 10 : integer('max-count', flags['max-count']);
+    const revs = pos.filter((x) => revision(g, x));
+    const paths = [...pos.filter((x) => !revs.includes(x)), ...(rest || [])].map((x) => x.replace(/^\.?\/|\/$/g, ''));
+    const all = files(w);
+    const lost = paths.find((x) => x !== '.' && !all.some((f) => f === x || f.startsWith(`${x}/`)));
+    if (lost !== undefined && !rest)
+      throw new Error(`fatal: ambiguous argument '${lost}': unknown revision or path not in the working tree.`);
+    const here = (f) => !paths.length || paths.some((x) => x === '.' || f === x || f.startsWith(`${x}/`));
+    const last = revs.length ? revision(g, revs[0]).n : g.commits.length - 1;
+    const pushed = g.commits.length - 1 - g.unpushed;
     return g.commits
-      .slice()
+      .slice(0, last + 1)
       .reverse()
-      .slice(0, n)
-      .map(
-        (c, i) =>
-          `${c.sha} ${clock(c.t, false)} ${c.t < -43200 ? `(${age(w.t - c.t)} ago) ` : ''}${c.author.padEnd(6)} ${c.msg}${i === g.unpushed && g.unpushed ? '  (origin/main)' : ''}`,
-      )
-      .join('\n');
+      .map((c) => [c, c.n ? diffOf(g.commits[c.n - 1], c).filter(([f]) => here(f)) : []])
+      .filter(([c, d]) => (!paths.length || d.length) && (!flags.author || c.author.includes(flags.author)))
+      .slice(0, n < 0 ? undefined : n)
+      .map(([c, d]) => {
+        const line = `${c.sha} ${clock(c.t, false)} ${c.t < -43200 ? `(${age(w.t - c.t)} ago) ` : ''}${c.author.padEnd(6)} ${c.msg}${c.n === pushed && g.unpushed ? '  (origin/main)' : ''}`;
+        if (flags.patch) return `${line}\n\n${fmtDiff(d) || '(no configuration changes)'}\n`;
+        if (flags.stat) return `${line}\n${[...new Set(d.map(([f]) => f))].map((f) => ` ${f}`).join('\n')}`;
+        return line;
+      })
+      .join('\n')
+      .trimEnd();
   }
   if (sub === 'show') {
-    const c = args[0] ? revision(g, args[0]) : head;
-    if (!c) throw new Error(`fatal: ambiguous argument '${args[0]}'`);
+    const { pos } = parse(args, { patch: 'switch', stat: 'switch' }, 'git show', { p: 'patch' });
+    const c = pos[0] ? revision(g, pos[0]) : head;
+    if (!c) throw new Error(`fatal: ambiguous argument '${pos[0]}': unknown revision`);
     const d = c.n ? diffOf(g.commits[c.n - 1], c) : [];
     return `commit ${c.sha}\nAuthor: ${c.author}\nDate:   ${clock(c.t)}\n\n    ${c.msg}\n\n${fmtDiff(d) || '(no configuration changes)'}`;
   }
@@ -111,7 +135,8 @@ function git(w, args) {
   }
   if (sub === 'add') return '';
   if (sub === 'commit') {
-    const msg = flagOf(args, '-m', '-am', '--message');
+    const msg = parse(args, { message: 'value', all: 'switch' }, 'git commit', { m: 'message', a: 'all' }).flags
+      .message;
     if (!diffOf(head, g.work).length) throw new Error('nothing to commit, working tree clean');
     return {
       out: `[main] ${msg || 'Update configuration'}`,
@@ -164,9 +189,9 @@ function edit(w, args) {
       acts,
     };
   }
+  const after = infra ? {} : { ...w.git.work.apps[file.split('/')[1]] };
   for (const pair of args.join(' ').split(/\s+(?=[\w.]+=)/)) {
     const [k, ...r] = pair.split('=');
-    const v = parseVal(r.join('='));
     const key = infra
       ? Object.hasOwn(defaultInfra(), k)
         ? k
@@ -174,12 +199,13 @@ function edit(w, args) {
       : KEY_OF[k.toLowerCase()] || (Object.hasOwn(LABEL, k) ? k : null);
     if (!key) throw new Error(`No key "${k}" in ${file}. See: cat ${file}`);
     const now = infra ? w.git.work.infra[key] : w.git.work.apps[file.split('/')[1]][key];
-    if (typeof now !== typeof v) throw new Error(`${k} is a ${typeof now}, for example ${now}`);
-    if (key === 'db_instance_class' && !DB_CLASSES[v])
-      throw new Error(`Instance classes here: ${Object.keys(DB_CLASSES).join(', ')}`);
+    if (!pair.includes('=') || !r.join('=')) throw new Error(`${k} needs a value, for example ${k}=${now}`);
+    const v = setting(key, r.join('=').replace(/^["']|["']$/g, ''), { kind: infra ? 'infra' : 'apps' });
+    if (!infra) after[key] = v;
     acts.push({ do: 'edit', file: infra ? 'infra' : file.split('/')[1], key, val: v });
     out.push(`${k}: ${now} -> ${v}`);
   }
+  if (!infra) fits(after);
   return {
     out: `${file}\n${out.map((x) => `  ${x}`).join('\n')}\nSaved, not committed. ${infra ? 'Next: git commit, then terraform plan.' : 'Next: git commit -m "…" and git push.'}`,
     acts,
@@ -311,8 +337,9 @@ function aws(w, args) {
     );
   if (svc === 'autoscaling' || svc === 'eks') {
     if (/rebalance|suspend|update/.test(op || '') || op === 'set-desired-capacity') {
-      const n = parseInt(flagOf(args, '--desired-capacity') || '0', 10);
-      if (n > 0 && n <= 10)
+      const at = args.findIndex((x) => /^--desired-capacity(=|$)/.test(x));
+      const n = at < 0 ? 0 : Number(args[at].split('=')[1] ?? args[at + 1]);
+      if (Number.isInteger(n) && n > 0 && n <= 10)
         return {
           out: `Desired capacity set to ${n}`,
           acts: [{ do: 'aws', key: 'node_count', val: n }, { do: 'rebalance' }],
@@ -371,13 +398,19 @@ function psql(w, args) {
     );
   if (!q)
     return `Queries worth knowing:\n  psql "select * from pg_stat_activity"        who is connected, and what are they waiting for\n  psql "select * from pg_locks"                who is blocking whom\n  psql "select * from pg_stat_statements"      which queries use the CPU\n  psql "show max_connections"\n  psql "select pg_terminate_backend(<pid>)"`;
-  if (s.includes('pg_terminate_backend') || s.includes('pg_cancel_backend')) {
-    const pid = parseInt((s.match(/\((\d+)\)/) || [])[1], 10);
+  const stop = s.match(/pg_(terminate|cancel)_backend/)?.[0];
+  if (stop) {
+    const pid = parseInt((s.match(/\(\s*(\d+)\s*\)/) || [])[1], 10);
+    if (Number.isNaN(pid))
+      throw new Error(`ERROR:  which process? The number is in pg_stat_activity: psql "select ${stop}(<pid>)"`);
     const which =
       pid === 4117 && D.lock ? 'holder' : pid === 4388 && D.lock ? 'waiter' : pid === 3901 && D.heavy ? 'heavy' : null;
-    return which
-      ? { out: ` pg_terminate_backend\n----------------------\n t`, acts: [{ do: 'killQuery', which }] }
-      : ' pg_terminate_backend\n----------------------\n f\nWARNING:  PID is not a PostgreSQL backend process';
+    const answer = (yes) => ` ${stop}\n${'-'.repeat(stop.length + 2)}\n ${yes}`;
+    if (!which) return `WARNING:  PID ${pid} is not a PostgreSQL backend process\n${answer('f')}`;
+    // Cancelling ends the query that is running. A session that is idle in a transaction runs
+    // none, so it keeps its transaction and its locks.
+    if (stop === 'pg_cancel_backend' && which === 'holder') return answer('t');
+    return { out: answer('t'), acts: [{ do: 'killQuery', which }] };
   }
   if (s.includes('pg_stat_activity')) {
     const act = Math.round(f.active || 0);
@@ -645,6 +678,7 @@ const drawTrace = (spans) => {
 
 function onHost(w, host, line) {
   const n = w.nodes.find((x) => x.name === host);
+  if (!n) throw new Error(`ssh: Could not resolve hostname ${host}: Name or service not known`);
   const ps = w.pods.filter((p) => p.node === n.id);
   if (n.deadAt !== null) throw new Error(`ssh: connect to host ${host} port 22: Operation timed out`);
   const [c, ...a] = line.split(/\s+/);
@@ -723,12 +757,19 @@ function network(w, c, args, inPod) {
       : `;; status: NXDOMAIN`;
   }
   if (c === 'nc') {
-    const db = /rds|db|10\.0\.20/.test(args.join(' '));
+    const [to, port] = args.filter((a) => !a.startsWith('-'));
+    if (!to || !/^\d+$/.test(port || '')) throw new Error('usage: nc -zv <host> <port>, for example nc -zv db 5432');
+    const db = /rds|db|10\.0\.20/.test(to);
+    const app = APPS.slice(0, 3).find((a) => to === a || to.startsWith(`${a}.`));
+    if (!db && !app && !/nightjar\.example|payments|redis|localhost|^\d+\.\d+\.\d+\.\d+$/.test(to))
+      throw new Error(`nc: getaddrinfo for host "${to}" port ${port}: Name or service not known`);
+    if ((db && port !== '5432') || (app && port !== '80'))
+      throw new Error(`nc: connect to ${to} port ${port} (tcp) timed out: Operation now in progress`);
     if (db && !w.aws.db_allow_from_nodes)
       throw new Error(`nc: connect to ${DB_IP} port 5432 (tcp) timed out: Operation now in progress`);
     if (db && w.t < w.db.downUntil)
       throw new Error(`nc: connect to ${DB_IP} port 5432 (tcp) failed: Connection refused`);
-    return `Connection to ${args.at(-2)} ${args.at(-1)} port [tcp/*] succeeded!`;
+    return `Connection to ${to} ${port} port [tcp/*] succeeded!`;
   }
   if (c === 'openssl') {
     const left = w.cert.expiresAt - w.t;
@@ -787,7 +828,7 @@ Act, properly (git)
   edit apps/<app>/values.yaml key=value · edit infra/main.tfvars key=value · edit gateway/values.yaml key=value
   git commit -m "…" · git push · git revert <sha> · terraform apply
 
-Pipes work: | grep, head, tail, wc -l`;
+Pipes work: | grep, head, tail, sort, uniq -c, awk '{print $1}', wc -l`;
 
 export const COMMANDS = [
   'kubectl',
@@ -819,21 +860,29 @@ export const COMMANDS = [
 ];
 
 function one(w, line, sh) {
-  const args = (line.match(/[^\s"'=]+=(?:"[^"]*"|'[^']*')|"[^"]*"|'[^']*'|\S+/g) || []).map((x) =>
-    /^["'].*["']$/.test(x) ? x.slice(1, -1) : x,
-  );
+  const args = wordsOf(line);
   if (!args.length) return '';
   if (sh.host) {
     if (args[0] === 'exit' || args[0] === 'logout') {
       sh.host = null;
       return 'Connection closed.';
     }
-    return onHost(w, sh.host, line);
+    // The machine may have died or been replaced while you were on it.
+    const n = w.nodes.find((x) => x.name === sh.host);
+    if (n && n.deadAt === null) return onHost(w, sh.host, line);
+    const was = sh.host;
+    sh.host = null;
+    throw new Error(
+      `client_loop: send disconnect: Broken pipe\nConnection to ${was} closed. ${n ? 'It does not answer any more.' : 'That machine is gone.'} See: kubectl get nodes`,
+    );
   }
   let c = args.shift();
   if (c === 'k') c = 'kubectl';
   if (c === 'tf') c = 'terraform';
-  if (c === 'sudo') c = args.shift();
+  if (c === 'sudo') {
+    c = args.shift();
+    if (!c) throw new Error('usage: sudo command');
+  }
   switch (c) {
     case 'help':
     case '?':
@@ -972,37 +1021,6 @@ function one(w, line, sh) {
   }
 }
 
-function pipe(w, text, seg) {
-  const [c, ...a] = seg.trim().split(/\s+/);
-  if (c === 'openssl') return a[0] === 'x509' ? text : network(w, c, a);
-  const L = text.split('\n');
-  if (c === 'grep') {
-    const inv = has(a, '-v');
-    const ci = has(a, '-i') || a[0]?.startsWith('-');
-    const cnt = has(a, '-c');
-    let re;
-    try {
-      re = new RegExp(
-        a
-          .filter((x) => !x.startsWith('-'))
-          .join(' ')
-          .replace(/^["']|["']$/g, ''),
-        ci ? 'i' : '',
-      );
-    } catch {
-      throw new Error('grep: invalid pattern');
-    }
-    const r = L.filter((l) => re.test(l) !== inv);
-    return cnt ? String(r.length) : r.join('\n');
-  }
-  if (c === 'head') return L.slice(0, parseInt((a.join('').match(/\d+/) || ['10'])[0], 10)).join('\n');
-  if (c === 'tail') return L.slice(-parseInt((a.join('').match(/\d+/) || ['10'])[0], 10)).join('\n');
-  if (c === 'wc') return String(L.filter(Boolean).length);
-  if (c === 'sort') return L.sort().join('\n');
-  if (c === 'less' || c === 'cat') return text;
-  throw new Error(`${c}: not available here. Pipes: grep, head, tail, wc, sort`);
-}
-
 /**
  * Run one line. Returns { out, acts, bad }.
  * `sh` holds what the terminal remembers between lines (which host you are on).
@@ -1011,19 +1029,28 @@ export function exec(w, line, sh = {}) {
   const text = line.trim();
   if (!text || text.startsWith('#')) return { out: '', acts: [] };
   try {
-    const acts = [];
     const outs = [];
-    for (const part of text.split(/\s*&&\s*/)) {
-      const segs = part.split(/\s\|\s/);
-      const r = one(w, segs[0], sh);
+    const parts = split(text.replace(/\s*2>(&1|\s*\/dev\/null)/g, ''), ['&&', '||', ';']).filter(([p]) => p.trim());
+    for (const [i, [part, op]] of parts.entries()) {
+      if (op === '||') continue; // the command before it worked, or we would not be here
+      const [first, ...segs] = split(part, ['|']);
+      if (segs.length && !first[0].trim()) throw new Error("bash: syntax error near unexpected token `|'");
+      const r = one(w, first[0].trim(), sh);
       let out = typeof r === 'string' ? r : r.out;
-      for (const s of segs.slice(1)) out = pipe(w, out, s);
-      if (r.acts) acts.push(...r.acts);
-      if (r.acts && text.includes('&&'))
-        return { out: `${out}\n(one change at a time here: run the rest as its own command)`, acts };
+      for (const [seg] of segs)
+        out = /^\s*openssl\b/.test(seg)
+          ? /x509/.test(seg)
+            ? out
+            : network(w, 'openssl', wordsOf(seg).slice(1))
+          : through(out, seg);
       outs.push(out);
+      if (r.acts?.length) {
+        if (parts.slice(i + 1).some(([, o]) => o !== '||'))
+          outs.push('(one change at a time here: run the rest as its own command)');
+        return { out: outs.filter(Boolean).join('\n'), acts: r.acts };
+      }
     }
-    return { out: outs.filter(Boolean).join('\n'), acts };
+    return { out: outs.filter(Boolean).join('\n'), acts: [] };
   } catch (e) {
     if (!(e instanceof Error) || e instanceof TypeError || e instanceof ReferenceError) throw e;
     return { out: e.message, acts: [], bad: true };

@@ -1,7 +1,7 @@
 // The two tables of contents.
 
 import { Check, Gauge, ListChecks, RotateCcw, Spline } from 'lucide-react';
-import { experiment, INCIDENTS, type Incident, needs, STAGES } from '../kit/content';
+import { type Call, experiment, INCIDENTS, needs, STAGES } from '../kit/content';
 import { Badge, cn } from '../kit/design';
 import { Band, Lead, Opening } from '../kit/ui';
 import { here } from './learn';
@@ -64,11 +64,11 @@ export function ExperimentsPage() {
                         href={`#${id}`}
                         className="flex min-h-12 items-center gap-3 px-1.5 py-3 text-foreground no-underline hover:bg-accent"
                       >
-                        <KindIcon of={e.predict.type} />
+                        <KindIcon of={e.type} />
                         <span className="flex-1">
                           <span className="type-label block">{e.title}</span>
                           <span className="type-caption block text-muted-foreground">
-                            {KIND[e.predict.type]}. Builds on{' '}
+                            {KIND[e.type]}. Builds on{' '}
                             {needs(id)
                               .map((l) => l.name)
                               .join(' and ')}
@@ -90,19 +90,20 @@ export function ExperimentsPage() {
 }
 
 /** Incidents, each on the little screen it will arrive on. */
-export function Pagers({ list = INCIDENTS, next }: { list?: Incident[]; next?: string }) {
+export function Pagers({ list = INCIDENTS, next }: { list?: Call[]; next?: string }) {
   return (
-    <div className="pagers grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div
+      className={cn(
+        'pagers grid grid-cols-1 gap-4 sm:grid-cols-2',
+        // As many in a row as leave no card alone in the last one.
+        (list.length % 3 === 0 || list.length % 2 === 1) && 'lg:grid-cols-3',
+      )}
+    >
       {list.map((i) => {
         const now = i.id === next;
         const won = store.beaten(i.id) as { secs: number } | undefined;
         return (
-          <a
-            key={i.id}
-            className={cn('pg', now && 'sm:col-span-full')}
-            data-next={now || undefined}
-            href={`#incident-${i.id}`}
-          >
+          <a key={i.id} className="pg" data-next={now || undefined} href={`#incident-${i.id}`}>
             {now && <span className="type-label">Your next one</span>}
             <b>{i.title}</b>
             <p>{i.brief}</p>

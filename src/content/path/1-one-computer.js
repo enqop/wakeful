@@ -10,6 +10,7 @@ export const ONE = [
     name: 'Server',
     title: 'What is a server?',
     problem: 'You want to sell concert tickets online. Somebody’s phone asks for a page, and something has to answer.',
+    short: 'A website is a program on a computer that stays switched on, waits for requests and answers them.',
     is: [
       'A **server** is a computer that waits for questions and answers them. The question is called a **request**, the answer a **response**. The program that answers is often called a server too.',
       'There is nothing magic about it. Your laptop could do it, as long as it stayed switched on.',
@@ -130,6 +131,8 @@ export const ONE = [
     title: 'How does a request find your computer?',
     problem:
       'A visitor in Lisbon types `shop.example`. There are billions of computers. How does the question reach yours?',
+    short:
+      'DNS turns the name into a number, a port picks the program, and TLS proves who answers. Only then the request is sent.',
     is: [
       'Every computer on a network has a number, its **IP address**. People remember names, computers need numbers, so there is a phone book in between: **DNS**.',
       'One computer runs many programs, so the address alone is not enough. Each program listens at a numbered door, a **port**. Websites use port 443.',
@@ -343,6 +346,7 @@ export const ONE = [
     name: 'HTTP',
     title: 'What do they say to each other?',
     problem: 'The connection is open. Now both sides need a common language, so that any browser can talk to any shop.',
+    short: 'Every answer starts with a status code. It says whether it worked, and whose side the problem is on.',
     is: [
       '**HTTP** is that language, and you can read it as plain text. (Newer versions pack the same words more tightly.) A request says what to do and with what: `GET /` means “show me the front page”, `POST /buy` means “do something: buy”.',
       'The answer starts with a **status code**. It is the first thing to look at when something is wrong, because it says whose problem it is.',
@@ -635,6 +639,7 @@ process.on('SIGTERM', () => {
     title: 'What is Linux, and what does it do all day?',
     problem:
       'Several programs run on your server: the shop, a nightly report, a backup. They all want the same processor and the same memory.',
+    short: 'A full CPU makes everybody slower. Full memory ends somebody.',
     is: [
       '**Linux** is an operating system, like Windows or macOS. Most servers run it. Its heart, the **kernel**, starts programs and decides who may use what.',
       'Two things run out in very different ways. When the **CPU** is full, everybody gets slower. When the **memory** is full, somebody is ended.',
@@ -775,6 +780,7 @@ process.on('SIGTERM', () => {
     name: 'Terminal',
     title: 'How do you talk to a server?',
     problem: 'The server stands in a data centre. It has no screen, no mouse, and it is misbehaving.',
+    short: 'A command can be read, repeated and shared, and that is why people who run servers still type.',
     is: [
       'You type. A **terminal** is a window in which you write a **command**, press Enter, and read what it prints. It looks old-fashioned, and it has one great advantage: a command can be copied, written down, repeated and put in a script.',
       'A command has a name, then what you want from it: `df -h` means “disk free, in a form for **h**umans”.',
@@ -871,6 +877,7 @@ process.on('SIGTERM', () => {
     name: 'Database',
     title: 'Where does the shop remember things?',
     problem: 'You restart the shop. It says 120 seats are left. An hour ago it said 85.',
+    short: 'What must not be forgotten lives in the database. Everything else can be stopped, copied and replaced.',
     is: [
       'The shop kept the number in its own memory, and memory is empty after a restart. What must not be forgotten belongs in a **database**: a program whose only job is to remember, safely, even when many people change things at once.',
       'This splits your system in two. Programs without a memory of their own can be stopped, copied and replaced at any time. The database cannot. **Almost everything later depends on this difference.**',

@@ -10,6 +10,8 @@ export const TWO = [
     title: 'What is Docker?',
     problem:
       'The shop works on your laptop. You copy it to the server and it does not start. The server has an older Node.js.',
+    short:
+      'An image is a program with everything it needs. A container is a running copy of it, the same on every computer.',
     is: [
       '**Docker** packs a program together with everything it needs: the right language, the right libraries, the right files. The package is called an **image**. A running copy of it is a **container**.',
       'The image is the same on every computer, so “it works on my machine” becomes “it works”.',
@@ -332,6 +334,7 @@ CMD ["node", "shop.mjs"]
     name: 'Inside a container',
     title: 'What is inside a container?',
     problem: 'One container on your server has a memory leak. Will it take the others down with it?',
+    short: 'A container is an ordinary Linux program with its own view of the system and a limit on what it may use.',
     is: [
       'A container is not a small computer. It is an ordinary Linux program that the kernel treats in a special way, in two respects.',
       '**What it can see.** It gets its own files, its own list of programs, its own network. Linux calls these **namespaces**. **What it can use.** So much CPU, so much memory, and no more. Linux calls that a **cgroup**.',

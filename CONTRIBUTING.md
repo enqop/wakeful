@@ -38,6 +38,8 @@ labs          the same ideas with real processes
 .claude       skills, an examiner and the seal on running incidents, for Claude Code
 ```
 
+The first page loads only the names of the lessons, experiments and incidents (`src/content/names.js`, `src/ui/kit/content.ts`). What is in them comes with the page that shows it (`src/ui/kit/course.ts`).
+
 Three rules hold it together:
 
 1. **The same input gives the same world.** The engine has no clock and no `Math.random`; noise comes from `noise(seed, name, t)`. That is what makes "what if I had not done that?" a fair question, and what lets the terminal look into the browser's incident.
@@ -59,6 +61,7 @@ The lessons are in `src/content/path/`, one file per stage, and `src/content/pat
 | Field | What it is |
 |---|---|
 | `problem` | A situation somebody is really in. No tool is named yet |
+| `short` | The whole lesson in a sentence or two, for its end |
 | `is` | What the tool is, in two or three sentences, and how it solves that |
 | `like` | A comparison from ordinary life. Say where it stops being true |
 | `fig` | A picture to play with: `state`, `acts` that change it, and `show`, which draws it |

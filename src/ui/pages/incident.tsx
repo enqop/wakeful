@@ -24,8 +24,9 @@ import { age, clock } from '../../shell/format.js';
 import { mmss } from '../draw/chart.js';
 import { frame, moodOf } from '../draw/frame.js';
 import { Terminal } from '../draw/terminal.js';
-import { after, CAUSES, experiment, type Incident, incident, PLACES, stageOf, type World } from '../kit/content';
-import { ActionButton, Alert, Badge, Button, ButtonLink, Checkbox, Field, Select, Textarea } from '../kit/design';
+import { after, experiment, type Incident, stageOf, type World } from '../kit/content';
+import { CAUSES, incident, PLACES } from '../kit/course';
+import { ActionButton, Alert, Badge, Button, ButtonLink, Checkbox, cn, Field, Select, Textarea } from '../kit/design';
 import {
   Band,
   copy,
@@ -81,6 +82,7 @@ const PANES = [
   ['think', 'Think'],
 ] as const;
 
+type Left = { id: string; t: number; paged: number };
 type Hyp = { where: string; cause: string; conf: number; t: number };
 /** What one time on call leaves behind. */
 type Shift = {
@@ -107,10 +109,10 @@ const share = (inc: Incident, s: Shift, over = false) => {
 
 export function IncidentPage({ id }: { id: string }) {
   const inc = incident(id) as Incident;
-  const [left] = useState(() => {
-    const s = store.unfinished() as { id: string; t: number; paged: number } | null;
-    return s?.id === inc.id && s.t > s.paged ? s : null;
-  });
+  const [left, setLeft] = useState(
+    () => (store.unfinished() as Left[]).find((s) => s.id === inc.id && s.t > s.paged) ?? null,
+  );
+  const [lost, setLost] = useState(false);
   const [shift, setShift] = useState(() => take(inc));
   const [part, go] = useState<'brief' | 'room' | 'closed' | 'gaveup'>('brief');
   useEffect(() => {
@@ -126,8 +128,16 @@ export function IncidentPage({ id }: { id: string }) {
         inc={inc}
         shift={shift}
         left={left && left.t - left.paged}
+        lost={lost}
         take={(on) => {
-          if (on) setShift(take(inc, left));
+          if (on)
+            try {
+              setShift(take(inc, left));
+            } catch {
+              store.drop(inc.id);
+              setLeft(null);
+              return setLost(true);
+            }
           go('room');
         }}
       />
@@ -140,11 +150,13 @@ function Briefing({
   inc,
   shift,
   left,
+  lost,
   take,
 }: {
   inc: Incident;
   shift: Shift;
   left: number | null;
+  lost: boolean;
   take: (on: boolean) => void;
 }) {
   const [mood, setMood] = useState<Mood>('calm');
@@ -182,6 +194,9 @@ function Briefing({
             You left this one open, {mmss(left)} after the page. Everything you did is still there.
           </p>
         )}
+        <p role="status" className={cn('text', !lost && 'hidden')}>
+          {lost && 'What was saved of this one is damaged, so you cannot go on where you were. You can start it again.'}
+        </p>
         <Row>
           {left !== null && (
             <Button size="lg" onClick={() => take(true)}>
@@ -305,6 +320,7 @@ function Room({ inc, s, end }: { inc: Incident; s: Shift; end: (closed: boolean)
   return (
     <Words>
       <div className="room" data-pane={pane}>
+        <h1 className="sr-only">{inc.title}</h1>
         <div className="bar band">
           <Bird size={40} mood={moodOf(f) as Mood} />
           <div>
@@ -366,6 +382,7 @@ function Room({ inc, s, end }: { inc: Incident; s: Shift; end: (closed: boolean)
         </div>
         <div className="roomgrid">
           <Wall className="pane p-board">
+            <h2 className="sr-only">The board</h2>
             <Mount node={alarms.el} />
             <Mount node={board.root} />
             <PartCard
@@ -378,8 +395,13 @@ function Room({ inc, s, end }: { inc: Incident; s: Shift; end: (closed: boolean)
             />
           </Wall>
           <div className="side">
-            <Mount node={term.root} className="pane p-term" />
+            <div className="pane p-term">
+              <h2 className="sr-only">Terminal</h2>
+              <Mount node={term.root} />
+            </div>
+            <Think inc={inc} s={s} giveUp={() => end(false)} />
             <div className="pane p-charts">
+              <h2 className="sr-only">Charts</h2>
               <Mount node={charts.one[1].root} />
               <Mount node={charts.two[1].root} />
               <div className="grid gap-1.5">
@@ -393,7 +415,6 @@ function Room({ inc, s, end }: { inc: Incident; s: Shift; end: (closed: boolean)
                 <Mount key={third} node={three[1].root} />
               </div>
             </div>
-            <Think inc={inc} s={s} giveUp={() => end(false)} />
           </div>
         </div>
       </div>
@@ -418,9 +439,9 @@ function Think({ inc, s, giveUp }: { inc: Incident; s: Shift; giveUp: () => void
     say(`Written down at ${clock(t)}. Change it whenever you learn something.`);
   };
   return (
-    <div className="pane p-think grid grid-cols-1 gap-4 lg:grid-cols-[7fr_5fr]">
+    <div className="pane p-think grid grid-cols-1 gap-4 lg:grid-cols-[8fr_4fr]">
       <form
-        className="surface grid gap-4 px-4 py-4"
+        className="surface grid content-start gap-4 px-4 py-4"
         onSubmit={(e) => {
           e.preventDefault();
           write();
@@ -435,37 +456,36 @@ function Think({ inc, s, giveUp }: { inc: Incident; s: Shift; giveUp: () => void
             <Select items={items(CAUSES)} placeholder="Not sure yet" value={cause} onValueChange={setCause} />
           </Field>
         </div>
-        <div className="grid gap-1.5">
-          <span className="type-label">How sure?</span>
-          <Seg label="How sure are you?" options={SURE} value={conf} onPick={setConf} size="sm" />
-        </div>
-        <Row>
+        <Row className="items-end justify-between">
+          <div className="grid gap-1.5">
+            <span className="type-label">How sure?</span>
+            <Seg label="How sure are you?" options={SURE} value={conf} onPick={setConf} size="sm" />
+          </div>
           <Button type="submit">Write it down</Button>
         </Row>
-        <p className="type-small min-h-[1.5em]" role="status">
+        <p className={cn('type-small', !said && 'sr-only')} role="status">
           {said}
         </p>
       </form>
       <div className="surface grid content-start gap-4 px-4 py-4">
         <h2 className="type-subheading">Stuck?</h2>
-        {hints > 0 && (
-          <ol className="bullets list-decimal!">
-            {inc.hints.slice(0, hints).map((x) => (
-              <li key={x}>{rich(x)}</li>
-            ))}
-          </ol>
-        )}
+        <ol className={cn('bullets list-decimal!', !hints && 'sr-only')} aria-label="Hints" aria-live="polite">
+          {inc.hints.slice(0, hints).map((x) => (
+            <li key={x}>{rich(x)}</li>
+          ))}
+        </ol>
         <Row>
           <Button
             variant="outline"
-            disabled={hints >= 3}
+            disabled={hints >= inc.hints.length}
+            focusableWhenDisabled
             onClick={() => {
               s.hints++;
               s.notes.push([s.live.w.t, `Asked for hint ${s.hints}`]);
               setHints(s.hints);
             }}
           >
-            {hints >= 3 ? 'No more hints' : hints ? 'Give me another hint' : 'Give me a hint'}
+            {hints >= inc.hints.length ? 'No more hints' : hints ? 'Give me another hint' : 'Give me a hint'}
           </Button>
           <Button variant="ghost" onClick={giveUp}>
             Show me the answer

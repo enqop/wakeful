@@ -11,6 +11,7 @@ export const SIX = [
     title: 'What is Git?',
     problem:
       'Yesterday it worked. Since then four people have changed something. Which of the changes broke it, and how do you get yesterday back?',
+    short: 'Git keeps every version, with who changed it, when and why. So you can always look back, and go back.',
     is: [
       '**Git** keeps every version of your files. Each saved change is a **commit**: what changed, who did it, when, and a sentence about why. You can go back to any of them.',
       'Everybody has the whole history on their own computer. **GitHub** and GitLab are websites where a team brings these histories together and talks about changes before they count.',
@@ -214,6 +215,7 @@ export const SIX = [
     name: 'CI/CD',
     title: 'How does a change get from your keyboard to production?',
     problem: 'Releasing is a list of 14 steps in a document. On Friday somebody forgets number nine.',
+    short: 'A robot tests, builds and ships every change in the same way, and stops at the first step that fails.',
     is: [
       'So a robot does it, the same way each time. **CI**, continuous integration, tests every change. **CD**, continuous delivery, builds the image and gets it ready to run. Together: a **pipeline**.',
       'It has one rule: if a step fails, nothing after it happens. A broken change stops at the robot, and not at your visitors.',
@@ -550,6 +552,7 @@ jobs:
     title: 'What are Helm and Argo CD?',
     problem:
       'The image is ready. Now somebody has to tell Kubernetes, for four programs, in a test cluster and in production. By hand, on a Friday?',
+    short: 'Git says what should run, and Argo CD makes the cluster match it. A change by hand is put back.',
     is: [
       'Two tools share this work. **Helm** writes the long Kubernetes files for you from a short list of settings. One form, filled in differently for test and for production.',
       '**Argo CD** watches Git and makes the cluster match it. You never tell the cluster anything. You change a file in Git, and it follows. To go back, you take back the change. This way of working is called **GitOps**.',

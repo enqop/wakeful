@@ -1,12 +1,13 @@
 // One experiment: a question, your prediction, the run, and what it means.
 
 import { ArrowRight, FastForward, Play, RotateCcw, Spline } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { close as near, perform, tidy, truthOf } from '../../content/lab.js';
-import { Chart as Paper, judge, mmss, say as units } from '../draw/chart.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { accepted, close as near, CURVE_RULE, judged, perform, tidy, truthOf } from '../../content/lab.js';
+import { Chart as Paper, mmss, say as units } from '../draw/chart.js';
 import { frame } from '../draw/frame.js';
 import { shown } from '../draw/terminal.js';
-import { after, type Experiment, experiment, knobsOf, needs, type Stage, stageOf, type World } from '../kit/content';
+import { experiment, knobsOf } from '../kit/course';
+import { after, type Experiment, needs, type Stage, stageOf, type World } from '../kit/content';
 import { Accordion, ActionButton, Button, ButtonLink, cn, Slider } from '../kit/design';
 import { Questions } from '../kit/questions';
 import { Answers, Band, calm, copy, Lead, Mount, Out, place, Row, Seg, SURE, useNewest, useThing } from '../kit/ui';
@@ -92,7 +93,7 @@ function useLab(e: Experiment, onsec: (k: number) => void, ondraw: () => void) {
       : null;
     const lines = (r: Run, changed = false) =>
       e.chart.keys.map(([key, name], i) => ({
-        name: changed && e.chart.keys.length === 1 ? 'with your change' : name,
+        name: !changed ? name : e.chart.keys.length === 1 ? 'with your change' : `${name}, with your change`,
         data: r.span(key, 0, e.secs),
         ink: `k${i + 1}`,
       }));
@@ -184,11 +185,17 @@ export function ExperimentPage({ id }: { id: string }) {
   const raf = useRef(0);
   const verdictBox = useRef<HTMLDivElement>(null);
   const papers = useRef<HTMLDivElement>(null);
-  // On a small screen the chart goes to the top, so that what follows is right below it.
-  const showChart = () => {
+  const deck = useRef<HTMLDivElement>(null);
+  // The button that started it is gone now. What it started is here.
+  useEffect(() => {
+    if (phase !== 'run') return;
+    deck.current?.focus({ preventScroll: true });
+    // On a phone the chart has moved to the top by now.
     if (innerWidth < 976)
       papers.current?.firstElementChild?.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' });
-  };
+  }, [phase]);
+  // On a small screen the chart goes to the top, so that what follows is right below it.
+  const showChart = () => {};
   useEffect(() => {
     store.visit(id);
     return () => cancelAnimationFrame(raf.current);
@@ -232,14 +239,16 @@ export function ExperimentPage({ id }: { id: string }) {
     raf.current = requestAnimationFrame(next);
   }
   function start() {
+    if (missing) return;
     setPhase('run');
+
     const r = lab.run({}, true);
     base.current = r;
     setRes(r);
     Object.assign(chart.o, {
       unit: e.chart.unit,
       max: p.type === 'draw' ? Math.max(p.max, e.chart.max || 0) : e.chart.max,
-      label: e.chart.label || '',
+      label: e.chart.label || e.chart.keys[0][1],
     });
     if (p.type === 'draw') chart.freeze();
     chart.series = lab.lines(r);
@@ -264,16 +273,14 @@ export function ExperimentPage({ id }: { id: string }) {
       right = near(e, mine, truth) as boolean;
       head = right ? 'Close.' : mine < truth ? 'More than that.' : 'Less than that.';
       const u = isPct(p.unit);
-      sub = `You said ${mine.toLocaleString('en')}${u}. It was ${tidy(e, truth).toLocaleString('en')}${u}.`;
+      const n = (x: number) => x.toLocaleString('en');
+      const [lo, hi] = accepted(e, truth);
+      sub = `You said ${n(mine)}${u}. It was ${n(tidy(e, truth))}${u}. ${right ? 'That counts' : 'That does not count'}: ${lo === hi ? 'only the exact number is' : `anything from ${n(lo)} to ${n(hi)} is`} accepted.`;
     } else {
-      const j = judge(chart.predicted(), r.span(p.key, p.known, e.secs), chart.y1, chart.y0) as {
-        right: boolean;
-        word: string;
-        err: number;
-      };
+      const j = judged(e as never, r, chart.predicted()) as { right: boolean; word: string; err: number };
       right = j.right;
       head = `${j.word}.`;
-      sub = `On average your line was ${Math.round(j.err * 100)}% of the chart’s height away from what happened.`;
+      sub = `On average your line was ${Math.round(j.err * 100)}% of the paper’s height away from what happened. ${right ? 'That counts.' : 'That does not count.'} ${CURVE_RULE}`;
       off = j.err;
     }
     store.predicted({
@@ -309,9 +316,11 @@ export function ExperimentPage({ id }: { id: string }) {
     } else {
       chart.set([
         ...lab.lines(r, true),
-        ...(e.chart.keys.length === 1
-          ? [{ name: 'as it was', data: base.current.span(e.chart.keys[0][0], 0, e.secs), ink: 'k2' }]
-          : []),
+        {
+          name: e.chart.keys.length === 1 ? 'as it was' : `${e.chart.keys[0][1]}, as it was`,
+          data: base.current.span(e.chart.keys[0][0], 0, e.secs),
+          ink: 'was',
+        },
       ]);
     }
     setTurned(same ? 'Back to how it was.' : compare(e, r, base.current));
@@ -395,6 +404,7 @@ export function ExperimentPage({ id }: { id: string }) {
                     label="Your prediction"
                     options={p.options}
                     picked={v}
+                    open
                     onPick={setV}
                     right={phase === 'told' ? (truthOf(e, base.current) as number) : undefined}
                     word="What happened"
@@ -448,11 +458,20 @@ export function ExperimentPage({ id }: { id: string }) {
                       <Seg label="How sure are you?" options={SURE} value={conf} onPick={setConf} />
                     </div>
                     <Row>
-                      <Button size="lg" className="run" disabled={!!missing} onClick={start}>
+                      <Button
+                        size="lg"
+                        className="run"
+                        disabled={!!missing}
+                        focusableWhenDisabled
+                        aria-describedby={`${id}-missing`}
+                        onClick={start}
+                      >
                         <Play />
                         Run the experiment
                       </Button>
-                      <span className="type-small text-muted-foreground">{missing}</span>
+                      <span id={`${id}-missing`} className="type-small text-muted-foreground">
+                        {missing}
+                      </span>
                     </Row>
                   </>
                 )}
@@ -463,7 +482,13 @@ export function ExperimentPage({ id }: { id: string }) {
             <Mount node={chart.root} className="paper1" />
             {under && <Mount node={under.root} />}
             {phase !== 'ask' && (
-              <div className="deck flex flex-wrap items-end gap-x-5 gap-y-3">
+              <div
+                ref={deck}
+                role="group"
+                aria-label="This run"
+                tabIndex={-1}
+                className="deck flex flex-wrap items-end gap-x-5 gap-y-3"
+              >
                 <Slider
                   className="min-w-52 flex-1"
                   label="Time in this run"
@@ -489,6 +514,9 @@ export function ExperimentPage({ id }: { id: string }) {
             {phase === 'told' && e.knobs && <Knobs e={e} twist={twist} said={turned} />}
           </div>
         </div>
+        <p role="status" className="sr-only">
+          {phase === 'run' ? 'It is running. The result comes in a few seconds.' : ''}
+        </p>
         <Mount node={lab.board.root} />
       </Band>
       {phase === 'told' && res && <After e={e} res={res} />}
@@ -540,7 +568,8 @@ function Knobs({ e, twist, said }: { e: Experiment; twist: (k: Record<string, un
 function After({ e, res }: { e: Experiment; res: Run }) {
   const [cmd, setCmd] = useState(e.real[0][0]);
   const nxt = place(after(e.id)) || { name: 'The whole path', href: '#learn' };
-  const [out, setOut] = useState(() => shown(res.w, cmd) as Element);
+  // A knob makes another run, and then the terminal shows that one.
+  const out = useMemo(() => shown(res.w, cmd) as Element, [res, cmd]);
   const claude = `/explain-back ${e.id}`;
   return (
     <div className="after">
@@ -579,10 +608,7 @@ function After({ e, res }: { e: Experiment; res: Run }) {
                     variant={c === cmd ? 'default' : 'outline'}
                     aria-pressed={c === cmd}
                     className="h-auto min-h-(--control-height) w-full justify-start whitespace-normal py-2 text-start font-mono"
-                    onClick={() => {
-                      setCmd(c);
-                      setOut(shown(res.w, c) as Element);
-                    }}
+                    onClick={() => setCmd(c)}
                   >
                     {c}
                   </Button>

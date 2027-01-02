@@ -1,15 +1,16 @@
 // Experiments, the logbook, and free play with the simulator.
 
 import { createInterface } from 'node:readline/promises';
-import { ACTIONS, run, slice } from '../engine/index.js';
+import { ACTIONS, run as simulate, slice } from '../engine/index.js';
 import { exec, clock } from '../shell/index.js';
 import { spark } from '../shell/board.js';
 import { EXPERIMENTS, byId, defaults } from '../content/experiments.js';
 import { STAGES, LESSONS, ROUTE, lesson, question, stageOf } from '../content/path.js';
 import { INCIDENTS } from '../content/incidents.js';
-import { perform, truthOf, close, tidy } from '../content/lab.js';
-import { calibration, due, firsts, overconfidence } from '../content/book.js';
+import { accepted, perform, truthOf, close, tidy } from '../content/lab.js';
+import { answered, calibration, due, firsts, overconfidence, TRUST, trust } from '../content/book.js';
 import { incomplete, unfair } from '../content/desk.js';
+import { mistakes } from './scenario.js';
 import * as files from './files.js';
 import { bold, dim, green, json, red, say, words, wrap } from './say.js';
 
@@ -23,9 +24,10 @@ const settings = (o, e) => {
   const set = Object.fromEntries(
     []
       .concat(o.set || [])
-      .flatMap((x) => x.split(','))
+      .flatMap((x) => String(x === true ? '' : x).split(','))
       .map((x) => {
-        const [k, v] = x.split('=');
+        const [, k, v] = /^([^=]+)=(.+)$/s.exec(x) ?? [];
+        if (!k) throw new Error(`--set takes a knob and a value: --set ${Object.keys(e.knobs || {})[0] ?? 'knob'}=…`);
         return [k, v === 'true' ? true : v === 'false' ? false : Number.isNaN(Number(v)) ? v : Number(v)];
       }),
   );
@@ -35,7 +37,19 @@ const settings = (o, e) => {
     throw new Error(
       `"${odd}" is not a knob of ${e.id}. ${known.length ? `There is: ${known.map((k) => `${k} (${e.knobs[k].of.join(', ')})`).join('; ')}.` : 'It has none.'}`,
     );
+  for (const [k, v] of Object.entries(set)) {
+    const { of } = e.knobs[k];
+    if (!of.includes(v) && !(typeof v === 'number' && v >= 0 && of.every((x) => typeof x === 'number')))
+      throw new Error(`"${v}" does not fit the knob ${k}. Try one of: ${of.join(', ')}.`);
+  }
   return set;
+};
+/** A number from the command line, or a sentence about it. */
+const count = (o, name, usual, most) => {
+  if (o[name] === undefined) return usual;
+  const n = Number(o[name] === true ? NaN : o[name]);
+  if (!Number.isInteger(n) || n < 1 || n > most) throw new Error(`--${name} is a whole number from 1 to ${most}.`);
+  return n;
 };
 
 /** Done, for each place on the path. */
@@ -92,11 +106,82 @@ export function list(o) {
   say('', dim('Lessons have pictures, so they are best in the browser: wakeful start'));
 }
 
+/** The lesson to go on with: the one that was read last, or the next one that has not been answered. */
+function now(b) {
+  const at = LESSONS.findIndex((l) => `learn-${l.id}` === b.here?.hash);
+  const open = (l) => !b.quiz[`learn-${l.id}`];
+  return (LESSONS.slice(Math.max(0, at)).find(open) || LESSONS.find(open) || LESSONS[0]).id;
+}
+/** What comes after a place on the path, as a command. The checks of a stage are only in the browser. */
+function onward(hash) {
+  const i = ROUTE.findIndex((x) => x.hash === hash);
+  const n = ROUTE.slice(i + 1).find((x) => x.kind !== 'check');
+  if (!n) return null;
+  const run = `wakeful ${{ lesson: 'learn', try: 'try', call: 'page' }[n.kind]} ${n.id}`;
+  return { run, line: `Next: ${titleOf(n)}\n  ${run}` };
+}
+/** The questions of the lesson, one after the other. Null if somebody would rather not. */
+async function quiz(l) {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const gone = new Promise((r) => rl.once('close', () => r(null)));
+  const picked = [];
+  say('', bold('Did it stick?'), dim('A number, or just Enter to leave it for another time.'));
+  for (const c of l.check) {
+    say('', words(c.q), '', ...c.of.map(([x], i) => words(`${i + 1}  ${x}`, '  ')), '');
+    let k;
+    do {
+      const text = await Promise.race([rl.question('Which one?  '), gone]);
+      if (!text?.trim()) {
+        rl.close();
+        return null;
+      }
+      k = Number(text) - 1;
+    } while (!c.of[k]);
+    picked.push(k);
+    say(verdict(c, k));
+  }
+  rl.close();
+  return picked;
+}
+const verdict = (c, k) =>
+  words(
+    `${k === c.a ? green('Right.') : red('Not quite.')} ${c.of[k][1].replace(/^Yes[.:,] ?/, '')}${k === c.a ? '' : ` The better answer: “${c.of[c.a][0]}”.`}`,
+  );
+
 /** A lesson in letters. The pictures are in the browser. */
-export function teach(o) {
+export async function teach(o) {
   const b = files.book();
-  const l = lesson(o._[1] || (b.here?.hash || '').replace('learn-', '') || LESSONS[0].id);
+  const l = lesson(o._[1] || now(b));
   if (!l) throw new Error(`No lesson called "${o._[1]}". See \`wakeful list\`.`);
+  const mark = (picked) => {
+    const rights = l.check.map((c, i) => c.a === picked[i]);
+    const book = files.book();
+    answered(book, `learn-${l.id}`, rights);
+    files.keepBook(book);
+    return rights;
+  };
+  const after = (rights) => [
+    '',
+    wrap(
+      rights.every(Boolean)
+        ? 'All right. One of these comes back in a few days, just when you begin to forget it.'
+        : 'What you missed comes back tomorrow.',
+    ),
+    '',
+    onward(`learn-${l.id}`)?.line ?? '',
+  ];
+  if (o.answer !== undefined) {
+    const picked = String(o.answer)
+      .split(',')
+      .map((x) => Number(x) - 1);
+    if (picked.length !== l.check.length || picked.some((k, i) => !l.check[i].of[k]))
+      throw new Error(
+        `"${l.title}" has ${l.check.length} questions, so --answer takes ${l.check.length} numbers: --answer ${l.check.map(() => 1).join(',')}`,
+      );
+    const rights = mark(picked);
+    if (o.json) return json({ id: l.id, right: rights, next: onward(`learn-${l.id}`)?.run });
+    return say(...l.check.flatMap((c, i) => ['', words(c.q), verdict(c, picked[i])]), ...after(rights));
+  }
   const real = []
     .concat(l.bench || [])
     .map((x) => ({ file: x.file, about: x.lead, versions: x.rungs.map((r) => ({ name: r.name, why: r.why })) }));
@@ -130,7 +215,26 @@ export function teach(o) {
   say(
     words(`${l.explain.q} Say it aloud. Then compare: ${l.explain.points.join('; ')}.`),
     '',
-    dim(`With pictures, and with questions to check yourself: wakeful start, then #learn-${l.id}`),
+    `${bold('In short')}  ${words(l.short)}`,
+    '',
+    dim(`With pictures: wakeful start, then #learn-${l.id}`),
+  );
+  if (process.stdin.isTTY && process.stdout.isTTY) {
+    const picked = await quiz(l);
+    if (picked) return say(...after(mark(picked)));
+    return say('', onward(`learn-${l.id}`)?.line ?? '');
+  }
+  say(
+    '',
+    bold('Did it stick?'),
+    ...l.check.flatMap((c, i) => [
+      '',
+      words(`${i + 1}. ${c.q}`),
+      ...c.of.map(([x], k) => words(`${k + 1}  ${x}`, '     ')),
+    ]),
+    '',
+    `Answer with one number for each: wakeful learn ${l.id} --answer ${l.check.map(() => 1).join(',')}`,
+    onward(`learn-${l.id}`)?.line ?? '',
   );
 }
 
@@ -155,7 +259,12 @@ function answer(e, r) {
   const top = e.chart.max || Math.max(...keys.flatMap(([k]) => plain(e, r, k)), 1e-9);
   say('', ...keys.map(([k, n]) => `  ${spark(plain(e, r, k), 0, top, 60)}  ${n}`), '');
   if (p.type === 'choice') say(wrap(`The answer: ${p.options[p.answer]}.`));
-  if (p.type === 'number') say(`The answer: ${tidy(e, truthOf(e, r))} ${p.unit}.`);
+  if (p.type === 'number') {
+    const [lo, hi] = accepted(e, truthOf(e, r));
+    say(
+      `The answer: ${tidy(e, truthOf(e, r))} ${p.unit}. ${lo === hi ? 'Only that' : `Anything from ${lo} to ${hi}`} counts as right.`,
+    );
+  }
   say(words(e.tell(r)), '', bold('Why'), ...e.why.map((x) => `${words(x)}\n`));
   if (e.lesson) say(words(e.lesson), '');
   say(bold('On a real system'), ...e.real.map(([c, n]) => `  ${c}\n${words(n, '      ')}`));
@@ -285,6 +394,7 @@ export function log(o) {
       incidents: b.incidents.map((i) => ({ ...i, at: new Date(i.at).toISOString().slice(0, 10) })),
       calibration: cal,
       overconfidence: over,
+      trust: trust(cal),
       dueForReview: back.map(([id, q]) => ({ id, question: q })),
       here: b.here?.hash,
       lessons: taught.map((l) => ({ id: l.id, right: b.quiz[`learn-${l.id}`].right })),
@@ -301,20 +411,13 @@ export function log(o) {
     '',
   );
   for (const c of cal) say(`  When ${String(c.conf).padStart(3)}% sure, right ${c.right} of ${c.n} times.`);
-  if (over !== null)
-    say(
-      '',
-      wrap(
-        over > 0.12
-          ? 'You are surer than you should be.'
-          : over < -0.12
-            ? 'You know more than you give yourself credit for.'
-            : 'When you say you are sure, you can be believed.',
-      ),
-    );
+  if (over !== null) say('', wrap(TRUST[trust(cal)]));
   if (back.length) say('', `Due for another look: ${back.map(([id]) => id).join(', ')}`);
 }
 
+const commands = (xs) =>
+  Array.isArray(xs) &&
+  xs.every((x) => Array.isArray(x) && Number.isInteger(x[0]) && x[0] >= 0 && typeof x[1] === 'string');
 /**
  * Free play. A scenario is JSON: { scn: { setup, events }, secs, commands: [[60, "kubectl …"]] }.
  * An experiment's name works too, with other knob settings.
@@ -325,19 +428,30 @@ export function sim(o) {
     return say(
       `What can happen: ${ACTIONS.join(', ')}. How to write one: docs/scenarios.md`,
       '',
-      `What can be read: ${Object.keys(run({}, [], 1).series)
+      `What can be read: ${Object.keys(simulate({}, [], 1).series)
         .filter((k) => k !== 't0')
         .join(', ')}`,
     );
   const e = byId(name);
   const f = e ? { scn: e.scn({ ...defaults(e), ...settings(o, e) }), secs: e.secs } : files.load(name);
-  const scn = f.scn || f;
-  const bad = [...(scn.setup || []), ...(scn.events || [])].find((a) => !ACTIONS.includes(a.do));
-  if (bad) throw new Error(`"${bad.do}" is not something that can happen here. One of: ${ACTIONS.join(', ')}`);
-  const secs = Math.min(3600, Number(o.secs || f.secs || 300));
+  const scn = f?.scn || f;
+  const wrong = mistakes(scn);
+  if (f?.commands !== undefined && !commands(f.commands))
+    wrong.push('"commands" is a list of a second and a command: [[60, "kubectl get pods"]]');
+  if (wrong.length) throw new Error(`This scenario cannot run:\n${wrong.map((x) => wrap(`- ${x}`, '  ')).join('\n')}`);
+  const secs = o.secs === undefined && f.secs > 0 ? Math.min(3600, Math.round(f.secs)) : count(o, 'secs', 300, 3600);
   const said = [];
   const acts = [];
   let w = null;
+  const run = (...a) => {
+    try {
+      return simulate(...a);
+    } catch (e) {
+      throw new Error(
+        `This scenario stopped halfway: ${e instanceof TypeError ? 'something in it points at a part that does not exist' : e.message}. docs/scenarios.md says what each action takes.`,
+      );
+    }
+  };
   for (const [t, line] of [...(f.commands || [])].sort((a, b) => a[0] - b[0])) {
     w = run(scn, acts, t);
     const r = exec(w, line, {});
@@ -350,7 +464,7 @@ export function sim(o) {
   );
   for (const k of keys)
     if (!w.series[k]) throw new Error(`There is no "${k}". \`wakeful sim\` lists what can be read.`);
-  const every = Number(o.every || Math.max(1, Math.round(secs / 20)));
+  const every = count(o, 'every', Math.max(1, Math.round(secs / 20)), 3600);
   const rows = [];
   for (let t = 0; t < secs; t += every)
     rows.push([
@@ -360,6 +474,8 @@ export function sim(o) {
         return Number((x.reduce((a, b) => a + b, 0) / x.length).toPrecision(4));
       }),
     ]);
+  const odd = keys.find((_, i) => rows.some((x) => !Number.isFinite(x[i + 1])));
+  if (odd) throw new Error(`"${odd}" is not a number in this run. Look for a value in the scenario that is not one.`);
   if (o.json) return json({ keys: ['t', ...keys], rows, commands: said });
   for (const x of said) say(dim(`${clock(x.t)} $ ${x.line}`), x.out, '');
   const wide = ['t', ...keys].map((k, i) => Math.max(k.length, ...rows.map((r) => String(r[i]).length)) + 2);
@@ -374,7 +490,7 @@ export function check(o) {
   if (!o._[1]) throw new Error('Which file? For example: wakeful check .wakeful/incidents/mine.json');
   const inc = files.find(o._[1]);
   if (!inc) throw new Error(`No incident called "${o._[1]}".`);
-  const words1 = incomplete(inc);
+  const words1 = [...new Set([...incomplete(inc), ...(inc.scn ? mistakes(inc.scn) : [])])];
   const facts = words1.length ? [] : unfair(inc);
   const all = [...words1, ...facts];
   if (!all.length)

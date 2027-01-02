@@ -6,7 +6,9 @@ import * as B from '../content/book.js';
 
 const KEY = 'wakeful.v1';
 const OLD = ['outagemedic.v1', 'potoo.v1']; // what it was called while it was being built
-const NOW = 'wakeful.incident';
+const NOW = 'wakeful.incident'; // the one on the page right now
+const OPEN = 'wakeful.incidents'; // every one that was left open, by name
+const DRAFTS = 'wakeful.drafts';
 const parse = (text) => {
   try {
     return JSON.parse(text);
@@ -23,6 +25,13 @@ const kept = (key) => {
 };
 let book = [KEY, ...OLD].map((k) => B.clean(kept(k))).find(Boolean) || B.fresh();
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const keep = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* then it is gone when the page is */
+  }
+};
 const listeners = new Set();
 const announce = () => {
   for (const f of listeners) f(book);
@@ -47,6 +56,7 @@ if (local)
 addEventListener('storage', (e) => {
   if (e.key !== KEY && e.key !== null) return;
   book = B.clean(parse(e.newValue)) || B.fresh();
+  edition++;
   announce();
 });
 function save(replace = false) {
@@ -66,6 +76,9 @@ function save(replace = false) {
   announce();
 }
 
+/** Another number each time the logbook was replaced as a whole, so that a list made from it is made again. */
+let edition = 0;
+export const turn = () => edition;
 export const get = () => book;
 export const onchange = (f) => {
   listeners.add(f);
@@ -113,27 +126,58 @@ export function take(json) {
   const d = B.clean(JSON.parse(json));
   if (!d) throw new Error('That is not a Wakeful logbook.');
   book = B.merge(book, d);
+  edition++;
   save();
 }
+/** Everything goes: the logbook, what was half written, and the incidents that were left open. */
 export function wipe() {
   book = B.fresh();
+  edition++;
+  for (const k of [NOW, OPEN, DRAFTS, ...OLD])
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      /* storage is blocked, so nothing was there */
+    }
+  if (local) fetch('/api/incident', { method: 'DELETE' }).catch(() => {});
   save(true);
 }
 
+/** What you were writing in your own words, before you kept it. */
+export const draft = (id) => {
+  const all = kept(DRAFTS);
+  return typeof all?.[id] === 'string' ? all[id] : null;
+};
+export function jot(id, text) {
+  const { [id]: _, ...rest } = kept(DRAFTS) || {};
+  keep(DRAFTS, text === null ? rest : { ...rest, [id]: text });
+}
+
+/** Every incident that was left open, by name. An older version kept only the last one. */
+function opened() {
+  const all = kept(OPEN) || {};
+  const last = kept(NOW);
+  if (B.isSession(last) && !(last.at <= all[last.id]?.at)) all[last.id] = last;
+  return Object.fromEntries(Object.entries(all).filter(([, s]) => B.isSession(s) && !s.over));
+}
 /** Where the running incident is. A page that was closed by accident, the command line and Claude Code can all look at the same one. */
 export function share(s) {
-  const now = JSON.stringify({ v: 1, by: 'browser', at: Date.now(), ...s });
-  try {
-    localStorage.setItem(NOW, now);
-  } catch {
-    /* then it cannot be picked up again */
-  }
+  const now = { v: 1, by: 'browser', at: Date.now(), ...s };
+  const { [s.id]: _, ...others } = opened();
+  keep(OPEN, s.over ? others : { ...others, [s.id]: now });
+  keep(NOW, now);
   if (local)
     fetch('/api/incident', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: now,
+      body: JSON.stringify(now),
     }).catch(() => {});
 }
-/** The incident you were in the middle of, if there is one. */
-export const unfinished = () => (B.running(kept(NOW)) ? kept(NOW) : null);
+/** The incidents you were in the middle of, the last one first. They wait as long as you like. */
+export const unfinished = () => Object.values(opened()).sort((a, b) => b.at - a.at);
+/** One of them cannot be read any more. */
+export function drop(id) {
+  const { [id]: _, ...others } = opened();
+  keep(OPEN, others);
+  if (kept(NOW)?.id === id) keep(NOW, null);
+}

@@ -36,16 +36,25 @@ export class Terminal {
     );
     this.chips = h('div.chips');
     this.offer(o.chips || []);
-    this.root = h('div.term', this.out, this.form, o.chips ? this.chips : null);
+    this.edge = h('div.tmore', { 'aria-hidden': 'true' }, '›');
+    this.root = h('div.term', this.out, this.edge, this.form, o.chips ? this.chips : null);
     this.in.addEventListener('keydown', (e) => this.key(e));
     this.root.addEventListener('click', (e) => {
       if (!getSelection().toString() && !e.target.closest('button') && matchMedia('(pointer: fine)').matches)
         this.in.focus({ preventScroll: true });
     });
+    this.out.addEventListener('scroll', () => this.cue(), { passive: true });
+    new ResizeObserver(() => this.cue()).observe(this.out);
     if (o.hello) this.print(o.hello, 'dim');
   }
   offer(list) {
     this.chips.replaceChildren(...list.map((c) => h('button', { type: 'button', onclick: () => this.run(c) }, c)));
+  }
+  /** Says so when lines are cut off on the right. */
+  cue() {
+    const { scrollLeft, clientWidth, scrollWidth, clientHeight } = this.out;
+    this.root.toggleAttribute('data-more', scrollLeft + clientWidth < scrollWidth - 6);
+    this.edge.style.height = `${clientHeight}px`;
   }
   key(e) {
     if (e.key === 'Tab' && !e.shiftKey && this.in.value.trim()) {
@@ -71,6 +80,7 @@ export class Terminal {
     const near = this.out.scrollHeight - this.out.scrollTop - this.out.clientHeight < 80;
     const p = h('pre', { class: cls || null }, text);
     this.out.append(p);
+    this.cue();
     while (this.out.children.length > 160) this.out.firstChild.remove();
     if (near || cls === 'cmd') this.out.scrollTop = this.out.scrollHeight;
     return p;

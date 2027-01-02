@@ -11,6 +11,7 @@ export const NINE = [
     title: 'NGINX, Traefik, Gateway API: what is what?',
     problem:
       'Your cluster has four programs, two websites and a new version that only a few visitors should see. Who decides which request goes where?',
+    short: 'NGINX and Traefik move the requests. Gateway API is a language for the rules they follow.',
     is: [
       'A **proxy** at the entrance of the cluster. It reads each request, finds the rule that fits, and passes it to the right pods. **NGINX** and **Traefik** are two such programs. They do the work.',
       '**Gateway API** is something else. It is a language for writing down the rules, the same for both. You write an **HTTPRoute**, and a controller translates it for whichever proxy you use.',
@@ -246,6 +247,7 @@ export const TEN = [
     title: 'Why does it get slow long before it is full?',
     problem:
       'The servers are at 85%. “We still have 15% left”, says somebody. Pages already take five times as long as usual.',
+    short: 'Waiting grows steeply before anything is full, so leave room.',
     is: [
       'Visitors do not come evenly. They come in clumps. While a worker is busy, whoever arrives next has to wait. The busier it is, the less likely it is to be free in the moment you come.',
       'So waiting does not grow in a straight line. From 50% to 60% you notice nothing. From 85% to 95% it triples. This bend in the curve is called **the knee**, and most outages of overloaded systems begin there.',
@@ -468,6 +470,7 @@ spec:
     name: 'Timeouts and retries',
     title: 'How can a small hiccup become a large outage?',
     problem: 'The database was slow for thirty seconds. It has been healthy again for an hour. The shop is still down.',
+    short: 'Retries turn a hiccup into an outage. Wait less long, try again more slowly, and stop when too much fails.',
     is: [
       'When a request fails, it is tempting to try again. Against bad luck that helps. Against overload it is poison: every failed request becomes three, and so the overload feeds itself.',
       'Three habits prevent it. A **timeout**: do not wait for ever. **Backoff** with some randomness: wait longer after each try, and not all at the same time. And a **budget**: if too much is failing, stop trying again.',
